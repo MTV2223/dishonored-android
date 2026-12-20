@@ -226,7 +226,7 @@ final class Launcher {
             "English|German",
             "720p|900p|native|540p",
             "auto|turnip|system|custom",
-            "60|30",
+            "120|90|60|30",
             "auto|on|off",
             "0|1",
     };
