@@ -337,7 +337,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int cap = status >= android.os.PowerManager.THERMAL_STATUS_MODERATE && targetFps() > 60 ? 60 : 0;
         if (cap == thermalCapFps) return;
         thermalCapFps = cap;
-        if (started) { nativeSetMaxFps(cap); requestRefreshRate(surfaceHolderSurface()); }
+        if (started) {
+            // Restore the selected limit when the device cools down; 0 means unlimited natively.
+            nativeSetMaxFps(cap > 0 ? Math.min(targetFps(), cap) : targetFps());
+            requestRefreshRate(surfaceHolderSurface());
+        }
     }
 
     void requestRefreshRate(Surface surface) {

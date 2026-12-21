@@ -1,5 +1,15 @@
 # Dishonored (PC DX9) — Android Compatibility Port Status
 
+## 2026-12-21 — Maintenance patch 0.1.1 (FPS UI and thermal restore)
+
+- Localized the launcher frame-rate choices as 120 / 90 / 60 / 30 fps in English and German.
+- Fixed the thermal-cap recovery path: when the device cools down, Java now restores the selected FPS limit instead of sending native `0` (which means unlimited). The existing `THERMAL_STATUS_MODERATE` activation threshold is intentionally unchanged.
+- Advanced Android app version to `versionCode = 2`, `versionName = 0.1.1`.
+- This patch does **not** change APK signing or GitHub Actions build workflows. CI signing-key persistence remains a separate task; builds on fresh runners may still have different signatures.
+- Static patch application is checked in CI; full Android build and on-device gameplay still require separate validation.
+
+---
+
 ## Architecture & Engine Summary
 - **Game**: Dishonored (2012, Arkane Studios / Bethesda Softworks, Unreal Engine 3, Win32 x86-32, Direct3D 9).
 - **Package**: `ch.plum.dishonoredrecomp` (`arm64-v8a`, minSdk 29 / Android 10+, targetSdk 35, 16-KiB page aligned).

@@ -37,7 +37,7 @@
     <string name="set_res">"Resolution"</string>
     <string name="set_res_vals">"720p (recommended)|900p|Native|540p (performance)"</string>
     <string name="set_fps">"Frame rate"</string>
-    <string name="set_fps_vals">"60 fps (recommended)|30 fps (battery saver)"</string>
+    <string name="set_fps_vals">"120 fps|90 fps|60 fps (recommended)|30 fps (battery saver)"</string>
     <string name="set_touch">"Touch controls"</string>
     <string name="set_touch_vals">"automatic (without controller)|always|off"</string>
     <string name="set_log">"Log at startup"</string>
