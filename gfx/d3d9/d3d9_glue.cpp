@@ -141,8 +141,7 @@ static void after_present() {
 #ifdef __ANDROID__
     if (last_cpu_ns > 0) adpf_report(last_cpu_ns, limit);
 #endif
-    static int vsync = -1; if (vsync < 0) { const char* e = getenv("AC_VSYNC"); vsync = e && *e == '1'; }
-    if (limit <= 0 || (vsync && limit >= 60)) return;  /* vsync paces 60 fps itself; 30 fps adds the limiter */
+    if (limit <= 0) return;  /* software cap also applies with VSync (e.g. 60 FPS on a 120 Hz display) */
     using clk = std::chrono::steady_clock;
     static clk::time_point next = clk::now();
     auto period = std::chrono::nanoseconds(1000000000ll / limit);

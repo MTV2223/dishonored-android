@@ -102,13 +102,15 @@ int tm_path_to_host(const char *winpath, char *out, size_t cap) {
     char host[2048];
     size_t root_len;
     const char *gamew = "/Dishonored";
-    const char *savew = "/Users/Player/Documents/My Games/Dishonored/DishonoredGame/SaveData";
+    const char *save_suffix = "/Documents/My Games/Dishonored/DishonoredGame/SaveData";
     const char *saves_env = getenv("DISHONORED_SAVES_DIR");
+    const char *save_at = strcasestr(rest, save_suffix);
     if (norm[0] == 'C' && prefix_ci(rest, gamew)) {
         snprintf(host, sizeof host, "%s%s", g_game_dir, rest + strlen(gamew));
         root_len = strlen(g_game_dir);
-    } else if (norm[0] == 'C' && saves_env && *saves_env && prefix_ci(rest, savew)) {
-        snprintf(host, sizeof host, "%s%s", saves_env, rest + strlen(savew));
+    } else if (norm[0] == 'C' && saves_env && *saves_env && save_at &&
+               (save_at == rest || save_at[-1] == '/')) {
+        snprintf(host, sizeof host, "%s%s", saves_env, save_at + strlen(save_suffix));
         root_len = strlen(saves_env);
     } else if (norm[0] == 'C' && prefix_ci(rest, "/Temp")) {
         snprintf(host, sizeof host, "%s%s", g_temp_dir, rest + 5);
