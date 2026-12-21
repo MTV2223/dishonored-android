@@ -1,0 +1,115 @@
+name: Apply Dishonored FPS maintenance patch v2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply source-only patch
+        env:
+          PATCH_B64: |-
+            ZGlmZiAtLWdpdCBhL2FuZHJvaWQvYXBwL2J1aWxkLmdyYWRsZS5rdHMgYi9hbmRyb2lkL2FwcC9i
+            dWlsZC5ncmFkbGUua3RzCmluZGV4IDk5Njc5OGUuLjU1MTlmODIgMTAwNjQ0Ci0tLSBhL2FuZHJv
+            aWQvYXBwL2J1aWxkLmdyYWRsZS5rdHMKKysrIGIvYW5kcm9pZC9hcHAvYnVpbGQuZ3JhZGxlLmt0
+            cwpAQCAtOSw4ICs5LDggQEAgYW5kcm9pZCB7CiAgICAgICAgIGFwcGxpY2F0aW9uSWQgPSAiY2gu
+            cGx1bS5kaXNob25vcmVkcmVjb21wIgogICAgICAgICBtaW5TZGsgPSAyOQogICAgICAgICB0YXJn
+            ZXRTZGsgPSAzNQotICAgICAgICB2ZXJzaW9uQ29kZSA9IDEKLSAgICAgICAgdmVyc2lvbk5hbWUg
+            PSAiMC4xLjAiCisgICAgICAgIHZlcnNpb25Db2RlID0gMgorICAgICAgICB2ZXJzaW9uTmFtZSA9
+            ICIwLjEuMSIKICAgICAgICAgbmRrIHsgYWJpRmlsdGVycyArPSAiYXJtNjQtdjhhIiB9CiAgICAg
+            fQogICAgIC8vIGxpYmRpc2hvbm9yZWRyZWNvbXAuc28gKGNsZWFuLXJvb20gcnVudGltZSArIExh
+            enkgSklUIG9yIGxvY2FsIHNlbGYtYnVpbHQgQU9UIGJ1bmRsZSkKZGlmZiAtLWdpdCBhL2FuZHJv
+            aWQvYXBwL3NyYy9tYWluL2phdmEvY2gvcGx1bS9kaXNob25vcmVkcmVjb21wL01haW5BY3Rpdml0
+            eS5qYXZhIGIvYW5kcm9pZC9hcHAvc3JjL21haW4vamF2YS9jaC9wbHVtL2Rpc2hvbm9yZWRyZWNv
+            bXAvTWFpbkFjdGl2aXR5LmphdmEKaW5kZXggNjdiOGI0Yi4uYWRjOWFiYyAxMDA2NDQKLS0tIGEv
+            YW5kcm9pZC9hcHAvc3JjL21haW4vamF2YS9jaC9wbHVtL2Rpc2hvbm9yZWRyZWNvbXAvTWFpbkFj
+            dGl2aXR5LmphdmEKKysrIGIvYW5kcm9pZC9hcHAvc3JjL21haW4vamF2YS9jaC9wbHVtL2Rpc2hv
+            bm9yZWRyZWNvbXAvTWFpbkFjdGl2aXR5LmphdmEKQEAgLTMzNyw3ICszMzcsMTEgQEAgcHVibGlj
+            IGNsYXNzIE1haW5BY3Rpdml0eSBleHRlbmRzIEFjdGl2aXR5IGltcGxlbWVudHMgU3VyZmFjZUhv
+            bGRlci5DYWxsYmFjayB7CiAgICAgICAgIGludCBjYXAgPSBzdGF0dXMgPj0gYW5kcm9pZC5vcy5Q
+            b3dlck1hbmFnZXIuVEhFUk1BTF9TVEFUVVNfTU9ERVJBVEUgJiYgdGFyZ2V0RnBzKCkgPiA2MCA/
+            IDYwIDogMDsKICAgICAgICAgaWYgKGNhcCA9PSB0aGVybWFsQ2FwRnBzKSByZXR1cm47CiAgICAg
+            ICAgIHRoZXJtYWxDYXBGcHMgPSBjYXA7Ci0gICAgICAgIGlmIChzdGFydGVkKSB7IG5hdGl2ZVNl
+            dE1heEZwcyhjYXApOyByZXF1ZXN0UmVmcmVzaFJhdGUoc3VyZmFjZUhvbGRlclN1cmZhY2UoKSk7
+            IH0KKyAgICAgICAgaWYgKHN0YXJ0ZWQpIHsKKyAgICAgICAgICAgIC8vIFJlc3RvcmUgdGhlIHNl
+            bGVjdGVkIGxpbWl0IHdoZW4gdGhlIGRldmljZSBjb29scyBkb3duOyAwIG1lYW5zIHVubGltaXRl
+            ZCBuYXRpdmVseS4KKyAgICAgICAgICAgIG5hdGl2ZVNldE1heEZwcyhjYXAgPiAwID8gTWF0aC5t
+            aW4odGFyZ2V0RnBzKCksIGNhcCkgOiB0YXJnZXRGcHMoKSk7CisgICAgICAgICAgICByZXF1ZXN0
+            UmVmcmVzaFJhdGUoc3VyZmFjZUhvbGRlclN1cmZhY2UoKSk7CisgICAgICAgIH0KICAgICB9CiAK
+            ICAgICB2b2lkIHJlcXVlc3RSZWZyZXNoUmF0ZShTdXJmYWNlIHN1cmZhY2UpIHsKZGlmZiAtLWdp
+            dCBhL2FuZHJvaWQvYXBwL3NyYy9tYWluL3Jlcy92YWx1ZXMtZGUvc3RyaW5ncy54bWwgYi9hbmRy
+            b2lkL2FwcC9zcmMvbWFpbi9yZXMvdmFsdWVzLWRlL3N0cmluZ3MueG1sCmluZGV4IDE0NTRlYWQu
+            LmMyMjk3NWQgMTAwNjQ0Ci0tLSBhL2FuZHJvaWQvYXBwL3NyYy9tYWluL3Jlcy92YWx1ZXMtZGUv
+            c3RyaW5ncy54bWwKKysrIGIvYW5kcm9pZC9hcHAvc3JjL21haW4vcmVzL3ZhbHVlcy1kZS9zdHJp
+            bmdzLnhtbApAQCAtMzUsNyArMzUsNyBAQAogICAgIDxzdHJpbmcgbmFtZT0ic2V0X3JlcyI+IkF1
+            ZmzDtnN1bmciPC9zdHJpbmc+CiAgICAgPHN0cmluZyBuYW1lPSJzZXRfcmVzX3ZhbHMiPiI3MjBw
+            IChlbXBmb2hsZW4pfDkwMHB8TmF0aXZ8NTQwcCAoTGVpc3R1bmcpIjwvc3RyaW5nPgogICAgIDxz
+            dHJpbmcgbmFtZT0ic2V0X2ZwcyI+IkJpbGRyYXRlIjwvc3RyaW5nPgotICAgIDxzdHJpbmcgbmFt
+            ZT0ic2V0X2Zwc192YWxzIj4iNjAgZnBzIChlbXBmb2hsZW4pfDMwIGZwcyAoc3Ryb21zcGFyZW5k
+            KSI8L3N0cmluZz4KKyAgICA8c3RyaW5nIG5hbWU9InNldF9mcHNfdmFscyI+IjEyMCBmcHN8OTAg
+            ZnBzfDYwIGZwcyAoZW1wZm9obGVuKXwzMCBmcHMgKHN0cm9tc3BhcmVuZCkiPC9zdHJpbmc+CiAg
+            ICAgPHN0cmluZyBuYW1lPSJzZXRfdG91Y2giPiJUb3VjaC1TdGV1ZXJ1bmciPC9zdHJpbmc+CiAg
+            ICAgPHN0cmluZyBuYW1lPSJzZXRfdG91Y2hfdmFscyI+ImF1dG9tYXRpc2NoIChvaG5lIENvbnRy
+            b2xsZXIpfGltbWVyfGF1cyI8L3N0cmluZz4KICAgICA8c3RyaW5nIG5hbWU9InNldF9sb2ciPiJQ
+            cm90b2tvbGwgYmVpbSBTdGFydCI8L3N0cmluZz4KZGlmZiAtLWdpdCBhL2FuZHJvaWQvYXBwL3Ny
+            Yy9tYWluL3Jlcy92YWx1ZXMvc3RyaW5ncy54bWwgYi9hbmRyb2lkL2FwcC9zcmMvbWFpbi9yZXMv
+            dmFsdWVzL3N0cmluZ3MueG1sCmluZGV4IDVkMTU5YWYuLjBkMWQ5ZmEgMTAwNjQ0Ci0tLSBhL2Fu
+            ZHJvaWQvYXBwL3NyYy9tYWluL3Jlcy92YWx1ZXMvc3RyaW5ncy54bWwKKysrIGIvYW5kcm9pZC9h
+            cHAvc3JjL21haW4vcmVzL3ZhbHVlcy9zdHJpbmdzLnhtbApAQCAtMzcsNyArMzcsNyBAQAogICAg
+            IDxzdHJpbmcgbmFtZT0ic2V0X3JlcyI+IlJlc29sdXRpb24iPC9zdHJpbmc+CiAgICAgPHN0cmlu
+            ZyBuYW1lPSJzZXRfcmVzX3ZhbHMiPiI3MjBwIChyZWNvbW1lbmRlZCl8OTAwcHxOYXRpdmV8NTQw
+            cCAocGVyZm9ybWFuY2UpIjwvc3RyaW5nPgogICAgIDxzdHJpbmcgbmFtZT0ic2V0X2ZwcyI+IkZy
+            YW1lIHJhdGUiPC9zdHJpbmc+Ci0gICAgPHN0cmluZyBuYW1lPSJzZXRfZnBzX3ZhbHMiPiI2MCBm
+            cHMgKHJlY29tbWVuZGVkKXwzMCBmcHMgKGJhdHRlcnkgc2F2ZXIpIjwvc3RyaW5nPgorICAgIDxz
+            dHJpbmcgbmFtZT0ic2V0X2Zwc192YWxzIj4iMTIwIGZwc3w5MCBmcHN8NjAgZnBzIChyZWNvbW1l
+            bmRlZCl8MzAgZnBzIChiYXR0ZXJ5IHNhdmVyKSI8L3N0cmluZz4KICAgICA8c3RyaW5nIG5hbWU9
+            InNldF90b3VjaCI+IlRvdWNoIGNvbnRyb2xzIjwvc3RyaW5nPgogICAgIDxzdHJpbmcgbmFtZT0i
+            c2V0X3RvdWNoX3ZhbHMiPiJhdXRvbWF0aWMgKHdpdGhvdXQgY29udHJvbGxlcil8YWx3YXlzfG9m
+            ZiI8L3N0cmluZz4KICAgICA8c3RyaW5nIG5hbWU9InNldF9sb2ciPiJMb2cgYXQgc3RhcnR1cCI8
+            L3N0cmluZz4KZGlmZiAtLWdpdCBhL3BvcnQvUkVDT01QX1NUQVRVUy5tZCBiL3BvcnQvUkVDT01Q
+            X1NUQVRVUy5tZAppbmRleCAwMzA0NDQ5Li43ZmRhM2NkIDEwMDY0NAotLS0gYS9wb3J0L1JFQ09N
+            UF9TVEFUVVMubWQKKysrIGIvcG9ydC9SRUNPTVBfU1RBVFVTLm1kCkBAIC0xLDUgKzEsMTUgQEAK
+            ICMgRGlzaG9ub3JlZCAoUEMgRFg5KSDigJQgQW5kcm9pZCBDb21wYXRpYmlsaXR5IFBvcnQgU3Rh
+            dHVzCiAKKyMjIDIwMjYtMTItMjEg4oCUIE1haW50ZW5hbmNlIHBhdGNoIDAuMS4xIChGUFMgVUkg
+            YW5kIHRoZXJtYWwgcmVzdG9yZSkKKworLSBMb2NhbGl6ZWQgdGhlIGxhdW5jaGVyIGZyYW1lLXJh
+            dGUgY2hvaWNlcyBhcyAxMjAgLyA5MCAvIDYwIC8gMzAgZnBzIGluIEVuZ2xpc2ggYW5kIEdlcm1h
+            bi4KKy0gRml4ZWQgdGhlIHRoZXJtYWwtY2FwIHJlY292ZXJ5IHBhdGg6IHdoZW4gdGhlIGRldmlj
+            ZSBjb29scyBkb3duLCBKYXZhIG5vdyByZXN0b3JlcyB0aGUgc2VsZWN0ZWQgRlBTIGxpbWl0IGlu
+            c3RlYWQgb2Ygc2VuZGluZyBuYXRpdmUgYDBgICh3aGljaCBtZWFucyB1bmxpbWl0ZWQpLiBUaGUg
+            ZXhpc3RpbmcgYFRIRVJNQUxfU1RBVFVTX01PREVSQVRFYCBhY3RpdmF0aW9uIHRocmVzaG9sZCBp
+            cyBpbnRlbnRpb25hbGx5IHVuY2hhbmdlZC4KKy0gQWR2YW5jZWQgQW5kcm9pZCBhcHAgdmVyc2lv
+            biB0byBgdmVyc2lvbkNvZGUgPSAyYCwgYHZlcnNpb25OYW1lID0gMC4xLjFgLgorLSBUaGlzIHBh
+            dGNoIGRvZXMgKipub3QqKiBjaGFuZ2UgQVBLIHNpZ25pbmcgb3IgR2l0SHViIEFjdGlvbnMgYnVp
+            bGQgd29ya2Zsb3dzLiBDSSBzaWduaW5nLWtleSBwZXJzaXN0ZW5jZSByZW1haW5zIGEgc2VwYXJh
+            dGUgdGFzazsgYnVpbGRzIG9uIGZyZXNoIHJ1bm5lcnMgbWF5IHN0aWxsIGhhdmUgZGlmZmVyZW50
+            IHNpZ25hdHVyZXMuCistIFN0YXRpYyBwYXRjaCBhcHBsaWNhdGlvbiBpcyBjaGVja2VkIGluIENJ
+            OyBmdWxsIEFuZHJvaWQgYnVpbGQgYW5kIG9uLWRldmljZSBnYW1lcGxheSBzdGlsbCByZXF1aXJl
+            IHNlcGFyYXRlIHZhbGlkYXRpb24uCisKKy0tLQorCiAjIyBBcmNoaXRlY3R1cmUgJiBFbmdpbmUg
+            U3VtbWFyeQogLSAqKkdhbWUqKjogRGlzaG9ub3JlZCAoMjAxMiwgQXJrYW5lIFN0dWRpb3MgLyBC
+            ZXRoZXNkYSBTb2Z0d29ya3MsIFVucmVhbCBFbmdpbmUgMywgV2luMzIgeDg2LTMyLCBEaXJlY3Qz
+            RCA5KS4KIC0gKipQYWNrYWdlKio6IGBjaC5wbHVtLmRpc2hvbm9yZWRyZWNvbXBgIChgYXJtNjQt
+            djhhYCwgbWluU2RrIDI5IC8gQW5kcm9pZCAxMCssIHRhcmdldFNkayAzNSwgMTYtS2lCIHBhZ2Ug
+            YWxpZ25lZCkuCg==
+        run: |
+          set -euo pipefail
+          if grep -Fq 'versionName = "0.1.1"' android/app/build.gradle.kts; then
+            echo "Patch already applied; nothing to do."
+            exit 0
+          fi
+          printf '%s' "$PATCH_B64" | base64 --decode > /tmp/dishonored-maintenance-v2.patch
+          git apply --check /tmp/dishonored-maintenance-v2.patch
+          git apply /tmp/dishonored-maintenance-v2.patch
+          git add android/app/build.gradle.kts android/app/src/main/java/ch/plum/dishonoredrecomp/MainActivity.java android/app/src/main/res/values/strings.xml android/app/src/main/res/values-de/strings.xml port/RECOMP_STATUS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fix FPS labels and thermal FPS recovery"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
