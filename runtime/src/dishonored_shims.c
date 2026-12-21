@@ -357,6 +357,18 @@ static void st_this_steamid_sret3(void) {
     if (out) { wr32(out, 0); wr32(out + 4, 0); }
     RET(out, 3);
 }
+/* ISteamUser::GetUserDataFolder(char *buf, int cub): the game asks for it while saving. The
+ * SaveData path is redirected by tm_path_to_host to the launcher's saves folder. */
+static void st_user_GetUserDataFolder(void) {
+    static const char dir[] = "C:\\Users\\Player\\Documents\\My Games\\Dishonored\\DishonoredGame\\SaveData";
+    uint32_t buf = ARG(0), cub = ARG(1);
+    if (!buf || cub < sizeof dir) { tm_sd("GetUserDataFolder: buffer too small (%u)", cub); RET(0, 2); }
+    memcpy(G2H(buf), dir, sizeof dir);
+    char host[2048]; tm_path_to_host(dir, host, sizeof host);
+    mkdir(host, 0755);
+    tm_sd("GetUserDataFolder -> %s (%s)", dir, host);
+    RET(1, 2);
+}
 static void st_this_appid(void) { RET(205100u, 0); } /* Dishonored Steam AppID */
 static void st_this_country(void) {
     static uint32_t s = 0;
@@ -410,7 +422,9 @@ static void st_rs_GetFileSize(void) {
     if (!name) RET(0, 1);
     char p[1400]; steam_save_path(name, p, sizeof p);
     struct stat st;
-    RET(stat(p, &st) == 0 ? (uint32_t)st.st_size : 0u, 1);
+    uint32_t size = stat(p, &st) == 0 ? (uint32_t)st.st_size : 0u;
+    tm_sd("Steam GetFileSize '%s' = %u", name, size);
+    RET(size, 1);
 }
 static void st_rs_GetFileTimestamp(void) {
     const char *name = ARGS(0);
@@ -512,7 +526,7 @@ static void init_steam_objects(void) {
         fs[0] = st_this_1_0;          /* GetHSteamUser -> 1 */
         fs[1] = st_this_1_0;          /* BLoggedOn -> true */
         fs[2] = st_this_steamid_sret; /* GetSteamID (sret) */
-        fs[6] = st_this_0_2;          /* GetUserDataFolder(buf, cub) */
+        fs[6] = st_user_GetUserDataFolder;
         fs[17] = st_this_0_2;         /* UserHasLicenseForApp -> k_EUserHasLicenseResultHasLicense (0) */
         g_steam_user = make_vtable_obj("steam.user", ns, fs, 24);
     }
