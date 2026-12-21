@@ -93,6 +93,8 @@ uint32_t tm_gwstrdup_utf8(const char *s);
 enum { TM_LOG_ERR = 0, TM_LOG_WARN = 1, TM_LOG_INFO = 2, TM_LOG_TRACE = 3 };
 extern int tm_log_level;
 void tm_log(int level, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+void tm_sd(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* savediag.c */
+void tm_sd_probe(void);
 #define TM_ERR(...)   tm_log(TM_LOG_ERR, __VA_ARGS__)
 #define TM_WARN(...)  tm_log(TM_LOG_WARN, __VA_ARGS__)
 #define TM_INFO(...)  tm_log(TM_LOG_INFO, __VA_ARGS__)

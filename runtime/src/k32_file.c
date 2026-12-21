@@ -34,6 +34,7 @@ void tm_path_set_roots(const char *game, const char *user, const char *temp) {
     snprintf(g_temp_dir, sizeof g_temp_dir, "%s", temp);
     mkdir(g_user_dir, 0755);
     mkdir(g_temp_dir, 0755);
+    tm_sd_probe();
 }
 
 static int prefix_ci(const char *s, const char *p) { return !strncasecmp(s, p, strlen(p)) && (s[strlen(p)] == 0 || s[strlen(p)] == '/'); }
@@ -154,8 +155,28 @@ static uint32_t win_err(int e) {
 }
 
 /* ------------------------------------------------------------ file objects */
-typedef struct { tm_object o; int fd; char path[1024]; int is_dir; int overlapped; } tm_file;
-static void file_destroy(tm_object *o) { tm_file *f = (tm_file *)o; if (f->fd >= 0) close(f->fd); free(f); }
+typedef struct { tm_object o; int fd; char path[1024]; int is_dir; int overlapped; int diag; uint32_t wcalls, werr; uint64_t wbytes; } tm_file;
+static int sd_save(const char *p) { return p && strcasestr(p, "save") != NULL; }
+static void file_destroy(tm_object *o) {
+    tm_file *f = (tm_file *)o;
+    int rc = 0, e = 0;
+    if (f->fd >= 0 && (rc = close(f->fd)) != 0) e = errno;
+    if (f->diag) {
+        struct stat st; long long sz = stat(f->path, &st) == 0 ? (long long)st.st_size : -1;
+        tm_sd("CLOSE %s: writes=%u bytes=%llu errors=%u size_on_disk=%lld close=%s", f->path, f->wcalls,
+              (unsigned long long)f->wbytes, f->werr, sz, rc ? strerror(e) : "ok");
+    }
+    free(f);
+}
+static void sd_write(tm_file *f, const char *api, uint32_t n, long long r, int err) {
+    if (!f->diag) return;
+    f->wcalls++;
+    if (r > 0) f->wbytes += (uint64_t)r;
+    int bad = r != (long long)n;
+    if (bad) f->werr++;
+    if (f->wcalls <= 3 || (bad && f->werr <= 10))
+        tm_sd("%s %s: asked=%u written=%lld%s%s", api, f->path, n, r, r < 0 ? " errno=" : "", r < 0 ? strerror(err) : "");
+}
 
 /* TM_FS_LOG=1 (diagnostics): log every directory search and every open of a map, ghost or
  * file list, to find out where the game looks for things. */
@@ -286,6 +307,11 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
             }
         }
     }
+    int sd_err = fd < 0 ? errno : 0;
+    int sd_on = (wr && !strcasestr(host, ".log")) || sd_save(winpath) || sd_save(host);
+    if (sd_on)
+        tm_sd("CreateFile %s -> %s access=%X disp=%u: %s", winpath, host, access, disp, fd < 0 ? strerror(sd_err) : "ok");
+    errno = sd_err;
     if (fd < 0) {
         uint32_t e = win_err(errno);
         if (errno == ENOENT) { char par[2048]; snprintf(par, sizeof par, "%s", host); char *s = strrchr(par, '/'); if (s) { *s = 0; if (stat(par, &st) != 0) e = 3; } }
@@ -298,6 +324,7 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
     f->o.kind = TMO_FILE; f->o.destroy = file_destroy; f->fd = fd;
     f->overlapped = (attrs & 0x40000000u) != 0;      /* FILE_FLAG_OVERLAPPED: no file pointer, offsets in OVERLAPPED */
     snprintf(f->path, sizeof f->path, "%s", host);
+    f->diag = sd_on && wr;
     uint32_t h = tm_handle_new(&f->o);
     if ((access & 0x40000000u) != 0 || tm_log_level >= TM_LOG_TRACE)
         TM_INFO("CreateFile(%s, acc %X, disp %u%s) -> %08X", winpath, access, disp, f->overlapped ? ", overlapped" : "", h);
@@ -360,7 +387,7 @@ static void shim_WriteFile(void) {
     uint32_t h = ARG(0), buf = ARG(1), n = ARG(2), put = ARG(3);
     if (h == 0x14 || h == 0x18) { fwrite(G2H(buf), 1, n, stderr); if (put) wr32(put, n); RET(1, 5); }
     tm_file *f = getf(h);
-    if (!f || f->fd < 0) { tm_set_last_error(6); RET(0, 5); }
+    if (!f || f->fd < 0) { static int bad; if (bad++ < 10) tm_sd("WriteFile invalid handle %08X (%u bytes)", h, n); tm_set_last_error(6); RET(0, 5); }
     int held = tm_machine_held();
     if (ARG(4)) {
         uint32_t ov = ARG(4);
@@ -369,6 +396,7 @@ static void shim_WriteFile(void) {
         ssize_t w = pwrite(f->fd, G2H(buf), n, off);
         int err = errno;
         if (held) tm_machine_lock();
+        sd_write(f, "WriteFile(overlapped)", n, w, err);
         if (w < 0) { ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(err)); RET(0, 5); }
         if (!f->overlapped) lseek(f->fd, off + w, SEEK_SET);
         if (put) wr32(put, (uint32_t)w);
@@ -379,6 +407,7 @@ static void shim_WriteFile(void) {
     ssize_t r = write(f->fd, G2H(buf), n);
     int err = errno;
     if (held) tm_machine_lock();
+    sd_write(f, "WriteFile", n, r, err);
     if (r < 0) { tm_set_last_error(win_err(err)); RET(0, 5); }
     if (put) wr32(put, (uint32_t)r);
     RET(1, 5);
@@ -442,6 +471,7 @@ static void shim_WriteFileEx(void) {
     ssize_t w = pwrite(f->fd, G2H(buf), n, off);
     int e = errno;
     if (held) tm_machine_lock();
+    sd_write(f, "WriteFileEx", n, w, e);
     if (w < 0) {
         uint32_t we = win_err(e);
         ov_complete(ov, 0xC0000185u, 0);
@@ -554,18 +584,23 @@ static void shim_CreateDirectoryW(void) {
     char p[1024], host[2048]; tm_w2u(ARG(0), p, sizeof p);
     tm_path_to_host(p, host, sizeof host);
     mkdirs_parent(host);
-    if (mkdir(host, 0755) != 0) { tm_set_last_error(errno == EEXIST ? 183 : win_err(errno)); RET(0, 2); }
+    int rc = mkdir(host, 0755), e = rc ? errno : 0;
+    tm_sd("CreateDirectory %s: %s", host, rc ? strerror(e) : "ok");
+    if (rc) { tm_set_last_error(e == EEXIST ? 183 : win_err(e)); RET(0, 2); }
     RET(1, 2);
 }
 static void shim_RemoveDirectoryW(void) { char p[1024], host[2048]; tm_path_to_host(tm_w2u(ARG(0), p, sizeof p), host, sizeof host); if (rmdir(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
-static void shim_DeleteFileW(void) { char p[1024], host[2048]; tm_path_to_host(tm_w2u(ARG(0), p, sizeof p), host, sizeof host); if (unlink(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
+static int sd_unlink(const char *h) { int rc = unlink(h), e = rc ? errno : 0; if (sd_save(h)) tm_sd("DeleteFile %s: %s", h, rc ? strerror(e) : "ok"); errno = e; return rc; }
+static void shim_DeleteFileW(void) { char p[1024], host[2048]; tm_path_to_host(tm_w2u(ARG(0), p, sizeof p), host, sizeof host); if (sd_unlink(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
 static int move_file(uint32_t a, uint32_t b, int replace) {
     char p[1024], q[1024], ha[2048], hb[2048]; struct stat st;
     tm_path_to_host(tm_w2u(a, p, sizeof p), ha, sizeof ha);
     tm_path_to_host(tm_w2u(b, q, sizeof q), hb, sizeof hb);
     if (!replace && stat(hb, &st) == 0) { tm_set_last_error(183); return 0; }
     mkdirs_parent(hb);
-    if (rename(ha, hb)) { tm_set_last_error(win_err(errno)); return 0; }
+    int rc = rename(ha, hb), e = rc ? errno : 0;
+    tm_sd("MoveFile %s -> %s: %s", ha, hb, rc ? strerror(e) : "ok");
+    if (rc) { tm_set_last_error(win_err(e)); return 0; }
     return 1;
 }
 static void shim_MoveFileW(void) { RET(move_file(ARG(0), ARG(1), 0), 2); }
@@ -679,6 +714,7 @@ static uint32_t find_first(const char *winpat, uint32_t out, int ansi) {
     if (bs) *bs = 0;
     tm_path_to_host(norm, f->dir, sizeof f->dir);
     f->d = opendir(f->dir);
+    if (sd_save(winpat)) tm_sd("FindFirstFile %s -> %s (%s): %s", winpat, f->dir, f->pattern, f->d ? "dir ok" : "no dir");
     if (!f->d || !find_next(f, out)) {
         TM_TRACE("FindFirstFile(%s) -> none (dir %s)", winpat, f->dir);
         find_destroy(&f->o);
@@ -779,17 +815,21 @@ static void shim_FindNextFileA(void) {
 static void shim_CreateDirectoryA(void) {
     char host[2048]; tm_path_to_host(ARGS(0), host, sizeof host);
     mkdirs_parent(host);
-    if (mkdir(host, 0755) != 0) { tm_set_last_error(errno == EEXIST ? 183 : win_err(errno)); RET(0, 2); }
+    int rc = mkdir(host, 0755), e = rc ? errno : 0;
+    tm_sd("CreateDirectory %s: %s", host, rc ? strerror(e) : "ok");
+    if (rc) { tm_set_last_error(e == EEXIST ? 183 : win_err(e)); RET(0, 2); }
     RET(1, 2);
 }
 static void shim_RemoveDirectoryA(void) { char host[2048]; tm_path_to_host(ARGS(0), host, sizeof host); if (rmdir(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
-static void shim_DeleteFileA(void) { char host[2048]; tm_path_to_host(ARGS(0), host, sizeof host); if (unlink(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
+static void shim_DeleteFileA(void) { char host[2048]; tm_path_to_host(ARGS(0), host, sizeof host); if (sd_unlink(host)) { tm_set_last_error(win_err(errno)); RET(0, 1); } RET(1, 1); }
 static void shim_MoveFileA(void) {
     char ha[2048], hb[2048]; struct stat st;
     tm_path_to_host(ARGS(0), ha, sizeof ha); tm_path_to_host(ARGS(1), hb, sizeof hb);
     if (stat(hb, &st) == 0) { tm_set_last_error(183); RET(0, 2); }
     mkdirs_parent(hb);
-    if (rename(ha, hb)) { tm_set_last_error(win_err(errno)); RET(0, 2); }
+    int rc = rename(ha, hb), e = rc ? errno : 0;
+    tm_sd("MoveFileA %s -> %s: %s", ha, hb, rc ? strerror(e) : "ok");
+    if (rc) { tm_set_last_error(win_err(e)); RET(0, 2); }
     RET(1, 2);
 }
 static void shim_CopyFileA(void) {

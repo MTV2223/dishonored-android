@@ -170,6 +170,7 @@ static void shim_SHGetFolderPathW(void) {
     default: TM_WARN("SHGetFolderPathW csidl %X unknown", csidl); RET(0x80070002u, 5);
     }
     tm_u2w(p, out, 260);
+    tm_sd("SHGetFolderPathW(%X) = %s", csidl, p);
     if (ARG(1) & 0x8000) { char host[2048]; tm_path_to_host(p, host, sizeof host); char cmd[2100]; snprintf(cmd, sizeof cmd, "%s", host); (void)cmd; }
     TM_INFO("SHGetFolderPathW(%X) = %s", csidl, p);
     RET(0, 5);

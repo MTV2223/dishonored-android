@@ -57,6 +57,8 @@ final class LogExporter {
         if (!header.endsWith("\n")) sb.append('\n');
 
         File primary = new File(userDir, primaryLogName);
+        appendSaveDiag(sb, userDir);
+
         sb.append("\n=== Runtime Log (").append(primaryLogName).append(") ===\n");
         if (primary.isFile() && primary.length() > 0) {
             if (primary.length() > EXPORT_MAIN_MAX_BYTES) {
@@ -85,6 +87,29 @@ final class LogExporter {
             sb.append(lc);
         }
         return sb.toString();
+    }
+
+    private static void appendSaveDiag(StringBuilder sb, File userDir) {
+        for (String name : new String[] { "savediag.log", "savediag.prev.log" }) {
+            File f = new File(userDir, name);
+            if (f.isFile()) sb.append("\n=== Save Diagnostics (").append(name).append(") ===\n").append(readTailBytes(f, 256 * 1024));
+        }
+        sb.append("\n=== Save files on disk ===\n");
+        File ext = userDir.getParentFile();
+        // <storage>/Android/data/<pkg>/files -> <storage>/Android/media/<pkg>/saves
+        if (ext != null && ext.getParentFile() != null) {
+            File pkg = ext.getParentFile();
+            File android = pkg.getParentFile() == null ? null : pkg.getParentFile().getParentFile();
+            if (android != null) listFiles(sb, new File(android, "media/" + pkg.getName() + "/saves"), 0);
+        }
+        listFiles(sb, new File(userDir, "Users/Player/Documents/My Games/Dishonored/DishonoredGame/SaveData"), 0);
+    }
+
+    private static void listFiles(StringBuilder sb, File f, int depth) {
+        sb.append(f.getAbsolutePath()).append(!f.exists() ? "  (missing)" : f.isDirectory() ? "/" : "  " + f.length() + " bytes, modified " + new java.util.Date(f.lastModified())).append('\n');
+        File[] children = f.listFiles();
+        if (children == null || depth >= 4) return;
+        for (int i = 0; i < children.length && i < 100; i++) listFiles(sb, children[i], depth + 1);
     }
 
     static long writeToUri(ContentResolver cr, Uri dst, String content) throws IOException {

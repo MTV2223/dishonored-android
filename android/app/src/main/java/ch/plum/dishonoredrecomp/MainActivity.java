@@ -61,6 +61,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
+    private TextView fpsView;
+    private int fpsLastCount;
+    private long fpsLastMs;
+    private final Runnable fpsTick = new Runnable() {
+        @Override public void run() {
+            int count = nativePresentCount();
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (count > 0 && now > fpsLastMs)
+                fpsView.setText(String.format(Locale.US, "%d FPS", Math.round((count - fpsLastCount) * 1000.0 / (now - fpsLastMs))));
+            fpsLastCount = count;
+            fpsLastMs = now;
+            ui.postDelayed(this, 1000);
+        }
+    };
     private Launcher launcher;
     private SharedPreferences prefs;
     private CustomDriverManager customDrivers;
@@ -184,6 +198,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         kbdButton.setVisibility(View.GONE);
         topTools.addView(kbdButton);
         frame.addView(topTools, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+        fpsView = new TextView(this);
+        fpsView.setTextSize(14);
+        fpsView.setTextColor(Color.rgb(120, 255, 120));
+        fpsView.setShadowLayer(4f, 1f, 1f, Color.BLACK);
+        fpsView.setPadding(48, 16, 16, 8);
+        fpsView.setVisibility(View.GONE);
+        frame.addView(fpsView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
 
         current = this;
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(
@@ -556,6 +578,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
         padToggleButton.setVisibility(View.VISIBLE);
+        if ("1".equals(Launcher.get(prefs, "showfps"))) {
+            fpsView.setVisibility(View.VISIBLE);
+            fpsView.bringToFront();
+            fpsLastMs = android.os.SystemClock.elapsedRealtime();
+            ui.postDelayed(fpsTick, 1000);
+        }
         overlay.setVisibility(View.VISIBLE);
         overlayPinned = overlayPinned || "1".equals(Launcher.get(prefs, "log"));
 

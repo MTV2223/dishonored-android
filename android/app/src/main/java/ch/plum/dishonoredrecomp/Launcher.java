@@ -217,10 +217,10 @@ final class Launcher {
         f.requestFocus();
     }
 
-    static final String[] SETTING_KEYS = { "lang", "res", "driver", "fps", "touch", "log" };
+    static final String[] SETTING_KEYS = { "lang", "res", "driver", "fps", "touch", "log", "showfps" };
     static final int[] SETTING_LABELS = {
             R.string.set_lang, R.string.set_res, R.string.set_driver,
-            R.string.set_fps, R.string.set_touch, R.string.set_log
+            R.string.set_fps, R.string.set_touch, R.string.set_log, R.string.set_showfps
     };
     static final String[] SETTING_VALS = {
             "English|German",
@@ -229,10 +229,11 @@ final class Launcher {
             "120|90|60|30",
             "auto|on|off",
             "0|1",
+            "0|1",
     };
     static final int[] SETTING_VAL_LABELS = {
             R.string.set_lang_vals, R.string.set_res_vals, R.string.set_driver_vals,
-            R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals
+            R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_showfps_vals
     };
 
     static String get(SharedPreferences p, String key) {

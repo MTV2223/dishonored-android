@@ -41,6 +41,8 @@
     <string name="set_touch">"Touch controls"</string>
     <string name="set_touch_vals">"automatic (without controller)|always|off"</string>
     <string name="set_log">"Log at startup"</string>
+    <string name="set_showfps">"FPS counter"</string>
+    <string name="set_showfps_vals">"off|on"</string>
     <string name="set_log_vals">"off|show"</string>
     <string name="set_driver">"Vulkan driver"</string>
     <string name="set_driver_vals">"Auto|Turnip|System|Custom"</string>

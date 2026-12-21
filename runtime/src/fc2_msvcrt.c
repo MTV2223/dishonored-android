@@ -952,7 +952,10 @@ static FILE *crt_fopen_impl(const char *wpath, const char *mode) {
     if (!m[0]) strcpy(m, "rb");
     if (creating) ensure_parent_dirs(host);
     FILE *f = fopen(host, m);
-    if (!f) set_crt_errno(errno);
+    int e = f ? 0 : errno;
+    if ((creating || strcasestr(host, "save")) && !strcasestr(host, ".log"))
+        tm_sd("fopen %s -> %s mode=%s: %s", wpath, host, m, f ? "ok" : strerror(e));
+    if (!f) set_crt_errno(e);
     return f;
 }
 static void shim_fopen(void)   { RETC(fp_alloc(crt_fopen_impl(ARGS(0), ARGS(1)))); }
@@ -1032,7 +1035,9 @@ static void shim_fread(void) {
 static void shim_fwrite(void) {
     FILE *f = fp_from_guest(ARG(3));
     if (!f) RETC(0);
-    RETC((uint32_t)fwrite(G2H(ARG(0)), ARG(1), ARG(2), f));
+    size_t w = fwrite(G2H(ARG(0)), ARG(1), ARG(2), f);
+    if (w != ARG(2)) { static int bad; if (bad++ < 10) tm_sd("fwrite short: %zu of %u items, errno=%d", w, ARG(2), errno); }
+    RETC((uint32_t)w);
 }
 static void shim_fseek(void) {
     FILE *f = fp_from_guest(ARG(0));
@@ -1078,6 +1083,7 @@ static void shim__open(void) {
     if (wflags & 0x0200) pflags |= O_TRUNC;
     if (wflags & 0x0008) pflags |= O_APPEND;
     int fd = open(host, pflags, 0644);
+    if (wflags & 0x0103 || strcasestr(host, "save")) tm_sd("_open %s flags=%X: %s", host, wflags, fd < 0 ? strerror(errno) : "ok");
     if (fd < 0) { set_crt_errno(errno); RETC((uint32_t)-1); }
     RETC((uint32_t)fd_alloc(fd));
 }

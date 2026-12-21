@@ -8,6 +8,7 @@
  */
 #define _GNU_SOURCE
 #include "tmrt.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -337,12 +338,14 @@ static void st_this_country(void) {
 /* ISteamRemoteStorage (SDK ~v1.20 / ISteamRemoteStorage008 used by 2012 Dishonored) */
 static void st_rs_FileWrite(void) {
     const char *name = ARGS(0); uint32_t data = ARG(1), len = ARG(2);
+    tm_sd("Steam FileWrite name='%s' bytes=%u data=%08X", name ? name : "(null)", len, data);
     if (!name || !data) RET(0, 3);
     char p[1400]; steam_save_path(name, p, sizeof p);
     FILE *f = fopen(p, "wb");
-    if (!f) RET(0, 3);
+    if (!f) { tm_sd("Steam FileWrite open %s FAILED: %s", p, strerror(errno)); RET(0, 3); }
     size_t w = fwrite(G2H(data), 1, len, f);
-    fclose(f);
+    int crc = fclose(f);
+    tm_sd("Steam FileWrite %s: written=%zu/%u close=%d", p, w, len, crc);
     TM_INFO("SteamRemoteStorage::FileWrite('%s', %u) -> %s", name, len, w == len ? "ok" : "short");
     RET(w == len ? 1u : 0u, 3);
 }
@@ -354,6 +357,7 @@ static void st_rs_FileRead(void) {
     if (!f) RET(0, 3);
     size_t r = fread(G2H(data), 1, len, f);
     fclose(f);
+    tm_sd("Steam FileRead %s: %zu bytes", p, r);
     RET((uint32_t)r, 3);
 }
 static void st_rs_FileForget(void) { RET(1, 1); }
@@ -368,7 +372,9 @@ static void st_rs_FileExists(void) {
     if (!name) RET(0, 1);
     char p[1400]; steam_save_path(name, p, sizeof p);
     struct stat st;
-    RET(stat(p, &st) == 0 ? 1u : 0u, 1);
+    int ok = stat(p, &st) == 0;
+    tm_sd("Steam FileExists %s: %d", p, ok);
+    RET((uint32_t)ok, 1);
 }
 static void st_rs_GetFileSize(void) {
     const char *name = ARGS(0);
@@ -398,6 +404,7 @@ static void st_rs_GetFileCount(void) {
         }
         closedir(d);
     }
+    tm_sd("Steam GetFileCount = %u", cnt);
     RET(cnt, 0);
 }
 static void st_rs_GetFileNameAndSize(void) {
@@ -434,6 +441,22 @@ static void st_rs_GetQuota(void) {
     RET(1, 2);
 }
 static void st_rs_FileShare(void) { g_edx = 0; RET(0, 1); }
+
+static void st_rs_u17(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 17 called"); RET(0, 0); }
+static void st_rs_u18(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 18 called"); RET(0, 0); }
+static void st_rs_u19(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 19 called"); RET(0, 0); }
+static void st_rs_u20(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 20 called"); RET(0, 0); }
+static void st_rs_u21(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 21 called"); RET(0, 0); }
+static void st_rs_u22(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 22 called"); RET(0, 0); }
+static void st_rs_u23(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 23 called"); RET(0, 0); }
+static void st_rs_u24(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 24 called"); RET(0, 0); }
+static void st_rs_u25(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 25 called"); RET(0, 0); }
+static void st_rs_u26(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 26 called"); RET(0, 0); }
+static void st_rs_u27(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 27 called"); RET(0, 0); }
+static void st_rs_u28(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 28 called"); RET(0, 0); }
+static void st_rs_u29(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 29 called"); RET(0, 0); }
+static void st_rs_u30(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 30 called"); RET(0, 0); }
+static void st_rs_u31(void) { static int n; if (n++ < 5) tm_sd("Steam RemoteStorage: unimplemented slot 31 called"); RET(0, 0); }
 
 /* ISteamUserStats: track simple offline stats/achievements cleanly */
 static void st_us_GetStat(void) { if (ARG(1)) wr32(ARG(1), 0); RET(1, 2); }
@@ -561,6 +584,21 @@ static void init_steam_objects(void) {
         static char r_buf[32][16];
         const char *ns[32]; tm_shim_fn fs[32];
         for (int i = 0; i < 32; i++) { snprintf(r_buf[i], 16, "r%d", i); ns[i] = r_buf[i]; fs[i] = st_this_0_0; }
+        fs[17] = st_rs_u17;
+        fs[18] = st_rs_u18;
+        fs[19] = st_rs_u19;
+        fs[20] = st_rs_u20;
+        fs[21] = st_rs_u21;
+        fs[22] = st_rs_u22;
+        fs[23] = st_rs_u23;
+        fs[24] = st_rs_u24;
+        fs[25] = st_rs_u25;
+        fs[26] = st_rs_u26;
+        fs[27] = st_rs_u27;
+        fs[28] = st_rs_u28;
+        fs[29] = st_rs_u29;
+        fs[30] = st_rs_u30;
+        fs[31] = st_rs_u31;
         fs[0] = st_rs_FileWrite;
         fs[1] = st_rs_FileRead;
         fs[2] = st_rs_FileForget;
@@ -611,7 +649,7 @@ static void shim_SteamApps(void)                    { init_steam_objects(); RETC
 static void shim_SteamFriends(void)                 { init_steam_objects(); RETC(g_steam_friends); }
 static void shim_SteamUserStats(void)               { init_steam_objects(); RETC(g_steam_stats); }
 static void shim_SteamUtils(void)                   { init_steam_objects(); RETC(g_steam_utils); }
-static void shim_SteamRemoteStorage(void)           { init_steam_objects(); RETC(g_steam_rs); }
+static void shim_SteamRemoteStorage(void)           { init_steam_objects(); static int n; if (n++ < 3) tm_sd("SteamRemoteStorage() requested"); RETC(g_steam_rs); }
 static void shim_SteamMatchmaking(void)             { init_steam_objects(); RETC(g_steam_mm); }
 static void shim_SteamNetworking(void)              { init_steam_objects(); RETC(g_steam_net); }
 static void shim_SteamMatchmakingServers(void)      { init_steam_objects(); RETC(g_steam_mms); }
