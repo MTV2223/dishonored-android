@@ -1,0 +1,32 @@
+name: Generate persistent Dishonored signing key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate signing keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -storepass dishonored \
+            -keypass dishonored \
+            -alias dishonored \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Dishonored Android Port, OU=Community, O=OpenSource, L=Dunwall, C=CH"
+          base64 -w 0 release.keystore > DISHONORED_KEYSTORE_BASE64.txt
+          sha256sum release.keystore
+      - name: Upload private signing key
+        uses: actions/upload-artifact@v4
+        with:
+          name: dishonored-persistent-signing-key
+          path: |
+            release.keystore
+            DISHONORED_KEYSTORE_BASE64.txt
+          retention-days: 1
