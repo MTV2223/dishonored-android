@@ -1,0 +1,90 @@
+name: Update 0.1.4 - save fix test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply source patch
+        run: |
+          set -euo pipefail
+          base64 --decode <<'PATCH' | gunzip > /tmp/update.patch
+          H4sIAAAAAAACA5VVWXPiRhB+51f0UuVYGCSEENiGOFlnvT5STjZlO0/GpRqkEUzQVZoRG/b47+nW
+          AeJYu8ID0kzP19f39cgTvg+6PhMKWJdFXhoLr8uSpDvNROAZs5R5ATcWSsL0VXNDRB7/F1zOTG5O
+          DcP3hz3bGkDPNIe23dB1/Q3/jXa7/VaM9+9BP++cQZv+cFEehq8NqH6IC4TLlIijOw8uoOnOjSTI
+          QsMTch5Hccq9lLtxmDQ3mFBEj94CD1vnm03F0hlXxX5/0NCr/SVPJTr/EHscLfae4U8WkqFpGj2j
+          32y0D+MGe4Y6zq4lF2EGX4FNxbUIFB6FNh5iaTi09eUZa8L34mj56HYhENPdWg0Zg+YGnEV6Gsch
+          pFmkBIZrwz37soLf754gTiGIXRaA5IGvU+cVXH56gmkWYfdbDa+ukxLflanb3cRy5FyE0nCRxdcP
+          lFqxuemzKWrljPVP3f5wWytvuCjU8sYh0kt/cNoZQpsevVw0UqE6XFiScKRy1FxIRyrOQoHAlKu+
+          RqZWJSrhgxZnCtfwOe1b9N4BszVer7CLdrFTcvDw8ak41W+NG7jZ7p7A3SNF+FvydDS64Yperphi
+          13Hg8VRz5yyFk2nmd0BECtxs2hqBmnOYkSiYXEjwkSDs/ee5CDhIthTRzICnOUcdncAjW3JyBwlT
+          cxASsAkCqVfcg+kKVOiQwVGxM4+lAhXnzgOWRe6cp8eSHHKKQdkYcNJttHe6lGHCzn7iVadyMZcQ
+          N44wRl4SJvH8QqL+MJpMCConk78CtuLpZHIVu1nII4Vbf6zgBgvFt6s1h/V3Mk4mVZHNcREuw1b1
+          LUehRH2Mcflwo5mtDjWvXPVa5Umi8B2d+vYtN/8MUnzhsU/5Ea/YH+lpzb3yRuTa5yk2LAYZsiAA
+          7ShrNfMgyDcRbXbAyqnPI4U8dJOVdmPdagjFbDBCpx6tzCjvDnHxbJn22ct4lyItx9HbGk2LCh4u
+          0K4VZvN0MKj2f1QI6L/AkcTkJSW/9l3BqI5eXkejjRo+NCB4rQqvojsHWOYA5zUrlQ+o8Q1hkKsd
+          LpPk7orUdNClG+PwpqvtaSsPrrmVyKU5zgfZ7pmdU2jbltU5PzDHqSR94iXJH7Fh+zP8LkIVtSrO
+          SBuwZiJ57tmmiTTk94BD05DToRGmA8mahKSCSZVmrspzwL9x8RUg37SjIeAnbC9cYPLwK2hVOS2p
+          DEyVnMEIqHlrjW4qJuMF/C8/2/QXza81A46P5DH6PMqQ/aIkgtbpp3XZlX0FbFr7hJctGsNku7+1
+          kT+Jiu8YDuAjzmNB3aBnEXUDa4iPHepEJFRx/zrx9B+8s+S2b/r58tl8yZtSSKfnmOO1kaSH6d2u
+          b1hSey+XXQ3fexX/2308m3HvU0RYpJbvwq06vP61GJfh8+iodo02WwTXa/BhHW461l72O/dq/img
+          Sya/iw84Onwfj7dLPv1hVAxKyFsm74XLI8mv4xSnlapfOB+3TQ9cZoHarAFp3WrPrKSPcsKAIVtw
+          Z6nYNODEqNbMrQZZSX6yg7nhZWNXo/S98R8fIYo9hAoAAA==
+          PATCH
+          if git apply --reverse --check /tmp/update.patch 2>/dev/null; then
+            echo "Already applied."
+          else
+            git apply --check /tmp/update.patch
+            git apply /tmp/update.patch
+          fi
+
+      - name: Run clean-tree audit
+        run: python3 tools/audit_clean_tree.py
+
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+
+      - name: Restore persistent signing key
+        env:
+          DISHONORED_KEYSTORE_BASE64: ${{ secrets.DISHONORED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DISHONORED_KEYSTORE_BASE64" ]; then
+            echo "Missing repository secret: DISHONORED_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p work
+          printf '%s' "$DISHONORED_KEYSTORE_BASE64" | base64 --decode > work/release.keystore
+          keytool -list -keystore work/release.keystore -storepass dishonored -alias dishonored >/dev/null
+
+      - name: Build APK
+        run: |
+          chmod +x build.sh tools/build_lazy_all.sh tools/build_all.sh tools/fetch_deps.sh
+          ./build.sh --lazy
+          cat out/SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dishonored-0.1.4
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save source changes to the repository
+        run: |
+          git add -u
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "0.1.4: save fix test"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
