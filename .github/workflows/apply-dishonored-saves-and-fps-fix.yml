@@ -1,0 +1,33 @@
+name: Apply Dishonored saves and FPS fixes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Apply source fixes
+        run: |
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgojIEZQUzogcmV0YWluIHRoZSBzb2Z0d2FyZSBsaW1pdGVyIGV2ZW4gd2hlbiBWU3luYyBpcyBhY3RpdmUuCnAgPSBQYXRoKCdnZngvZDNkOS9kM2Q5X2dsdWUuY3BwJykKcyA9IHAucmVhZF90ZXh0KCkKb2xkID0gImlmIChsaW1pdCA8PSAwIHx8ICh2c3luYyAmJiBsaW1pdCA+PSA2MCkpIHJldHVybjsgIC8qIHZzeW5jIHBhY2VzIDYwIGZwcyBpdHNlbGY7IDMwIGZwcyBhZGRzIHRoZSBsaW1pdGVyICovIgpuZXcgPSAiaWYgKGxpbWl0IDw9IDApIHJldHVybjsgIC8qIHNvZnR3YXJlIGNhcCBhbHNvIGFwcGxpZXMgd2l0aCBWU3luYyAoZS5nLiA2MCBGUFMgb24gYSAxMjAgSHogZGlzcGxheSkgKi8iCnZzeW5jX2xpbmUgPSAiICAgIHN0YXRpYyBpbnQgdnN5bmMgPSAtMTsgaWYgKHZzeW5jIDwgMCkgeyBjb25zdCBjaGFyKiBlID0gZ2V0ZW52KFwiQUNfVlNZTkNcIik7IHZzeW5jID0gZSAmJiAqZSA9PSAnMSc7IH1cbiIKaWYgdnN5bmNfbGluZSBpbiBzOgogICAgcyA9IHMucmVwbGFjZSh2c3luY19saW5lLCAnJywgMSkKaWYgbmV3IG5vdCBpbiBzOgogICAgaWYgb2xkIG5vdCBpbiBzOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoJ0ZQUyBwYXRjaDogZXhwZWN0ZWQgc291cmNlIGxpbmUgd2FzIG5vdCBmb3VuZDsgbm8gZmlsZXMgY2hhbmdlZC4nKQogICAgcyA9IHMucmVwbGFjZShvbGQsIG5ldywgMSkKICAgIHAud3JpdGVfdGV4dChzKQoKIyBTYXZlczogbWF0Y2ggU2F2ZURhdGEgYWZ0ZXIgYW55IFdpbmRvd3MgcHJvZmlsZSBuYW1lLCBub3Qgb25seSAiUGxheWVyIi4KcCA9IFBhdGgoJ3J1bnRpbWUvc3JjL2szMl9maWxlLmMnKQpzID0gcC5yZWFkX3RleHQoKQpvbGQgPSAnJycgICAgY29uc3QgY2hhciAqZ2FtZXcgPSAiL0Rpc2hvbm9yZWQiOwogICAgY29uc3QgY2hhciAqc2F2ZXcgPSAiL1VzZXJzL1BsYXllci9Eb2N1bWVudHMvTXkgR2FtZXMvRGlzaG9ub3JlZC9EaXNob25vcmVkR2FtZS9TYXZlRGF0YSI7CiAgICBjb25zdCBjaGFyICpzYXZlc19lbnYgPSBnZXRlbnYoIkRJU0hPTk9SRURfU0FWRVNfRElSIik7CiAgICBpZiAobm9ybVswXSA9PSAnQycgJiYgcHJlZml4X2NpKHJlc3QsIGdhbWV3KSkgewogICAgICAgIHNucHJpbnRmKGhvc3QsIHNpemVvZiBob3N0LCAiJXMlcyIsIGdfZ2FtZV9kaXIsIHJlc3QgKyBzdHJsZW4oZ2FtZXcpKTsKICAgICAgICByb290X2xlbiA9IHN0cmxlbihnX2dhbWVfZGlyKTsKICAgIH0gZWxzZSBpZiAobm9ybVswXSA9PSAnQycgJiYgc2F2ZXNfZW52ICYmICpzYXZlc19lbnYgJiYgcHJlZml4X2NpKHJlc3QsIHNhdmV3KSkgewogICAgICAgIHNucHJpbnRmKGhvc3QsIHNpemVvZiBob3N0LCAiJXMlcyIsIHNhdmVzX2VudiwgcmVzdCArIHN0cmxlbihzYXZldykpOwogICAgICAgIHJvb3RfbGVuID0gc3RybGVuKHNhdmVzX2Vudik7CiAgICB9IGVsc2UgaWYgKG5vcm1bMF0gPT0gJ0MnICYmIHByZWZpeF9jaShyZXN0LCAiL1RlbXAiKSkgeycnJwpuZXcgPSAnJycgICAgY29uc3QgY2hhciAqZ2FtZXcgPSAiL0Rpc2hvbm9yZWQiOwogICAgY29uc3QgY2hhciAqc2F2ZV9zdWZmaXggPSAiL0RvY3VtZW50cy9NeSBHYW1lcy9EaXNob25vcmVkL0Rpc2hvbm9yZWRHYW1lL1NhdmVEYXRhIjsKICAgIGNvbnN0IGNoYXIgKnNhdmVzX2VudiA9IGdldGVudigiRElTSE9OT1JFRF9TQVZFU19ESVIiKTsKICAgIGNvbnN0IGNoYXIgKnNhdmVfYXQgPSBzdHJjYXNlc3RyKHJlc3QsIHNhdmVfc3VmZml4KTsKICAgIGlmIChub3JtWzBdID09ICdDJyAmJiBwcmVmaXhfY2kocmVzdCwgZ2FtZXcpKSB7CiAgICAgICAgc25wcmludGYoaG9zdCwgc2l6ZW9mIGhvc3QsICIlcyVzIiwgZ19nYW1lX2RpciwgcmVzdCArIHN0cmxlbihnYW1ldykpOwogICAgICAgIHJvb3RfbGVuID0gc3RybGVuKGdfZ2FtZV9kaXIpOwogICAgfSBlbHNlIGlmIChub3JtWzBdID09ICdDJyAmJiBzYXZlc19lbnYgJiYgKnNhdmVzX2VudiAmJiBzYXZlX2F0ICYmCiAgICAgICAgICAgICAgIChzYXZlX2F0ID09IHJlc3QgfHwgc2F2ZV9hdFstMV0gPT0gJy8nKSkgewogICAgICAgIHNucHJpbnRmKGhvc3QsIHNpemVvZiBob3N0LCAiJXMlcyIsIHNhdmVzX2Vudiwgc2F2ZV9hdCArIHN0cmxlbihzYXZlX3N1ZmZpeCkpOwogICAgICAgIHJvb3RfbGVuID0gc3RybGVuKHNhdmVzX2Vudik7CiAgICB9IGVsc2UgaWYgKG5vcm1bMF0gPT0gJ0MnICYmIHByZWZpeF9jaShyZXN0LCAiL1RlbXAiKSkgeycnJwppZiBuZXcgbm90IGluIHM6CiAgICBpZiBvbGQgbm90IGluIHM6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgnU2F2ZXMgcGF0Y2g6IGV4cGVjdGVkIHBhdGgtbWFwcGluZyBibG9jayB3YXMgbm90IGZvdW5kOyBubyBmaWxlcyBjaGFuZ2VkLicpCiAgICBzID0gcy5yZXBsYWNlKG9sZCwgbmV3LCAxKQogICAgcC53cml0ZV90ZXh0KHMpCnByaW50KCdBcHBsaWVkIEZQUyBsaW1pdGVyIGFuZCBwcm9maWxlLWluZGVwZW5kZW50IFNhdmVEYXRhIG1hcHBpbmcuJykK' | base64 -d > /tmp/patch_dish.py
+          python3 /tmp/patch_dish.py
+      - name: Verify patch
+        run: |
+          grep -F 'if (limit <= 0) return;' gfx/d3d9/d3d9_glue.cpp
+          grep -F 'const char *save_suffix = "/Documents/My Games/Dishonored/DishonoredGame/SaveData";' runtime/src/k32_file.c
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo 'No changes needed; patch is already present.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add gfx/d3d9/d3d9_glue.cpp runtime/src/k32_file.c
+          git commit -m 'Fix Dishonored save path mapping and FPS cap with VSync'
+          git push
