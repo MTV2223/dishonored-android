@@ -10,6 +10,7 @@
 #include "tmrt.h"
 #include <errno.h>
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -19,11 +20,39 @@
 #include <unistd.h>
 
 /* ---------------------------------------------------------------- helpers */
+/* Trace every Steam vtable call: one thunk per slot, so it also sees cached direct calls. */
+#define TR_MAX 512
+static struct { const char *iface, *name; tm_shim_fn fn; uint32_t n; time_t last; int slot; } g_tr[TR_MAX];
+static int g_ntr;
+static void tr_call(int i) {
+    time_t now = time(NULL);
+    g_tr[i].n++;
+    if (g_tr[i].n <= 3 || now - g_tr[i].last >= 5) {
+        g_tr[i].last = now;
+        tm_sd("CALL %s slot %d (%s) #%u from %08X args %08X %08X", g_tr[i].iface, g_tr[i].slot, g_tr[i].name,
+              g_tr[i].n, rd32(g_esp), ARG(0), ARG(1));
+    }
+    g_tr[i].fn();
+}
+#define T(a) static void tr_##a(void) { tr_call(0##a); }
+#define T8(a) T(a##0) T(a##1) T(a##2) T(a##3) T(a##4) T(a##5) T(a##6) T(a##7)
+#define T64(a) T8(a##0) T8(a##1) T8(a##2) T8(a##3) T8(a##4) T8(a##5) T8(a##6) T8(a##7)
+T64(0) T64(1) T64(2) T64(3) T64(4) T64(5) T64(6) T64(7)
+#undef T
+#define T(a) tr_##a,
+static const tm_shim_fn g_thunks[TR_MAX] = { T64(0) T64(1) T64(2) T64(3) T64(4) T64(5) T64(6) T64(7) };
+#undef T
+
 static uint32_t make_vtable_obj(const char *iface, const char *const *names, const tm_shim_fn *fns, int count) {
     uint32_t vt = tm_galloc((uint32_t)count * 4u);
     uint32_t obj = tm_galloc(16);
     for (int i = 0; i < count; i++) {
-        tm_shim_def d = { iface, names[i], fns[i] };
+        tm_shim_fn fn = fns[i];
+        if (g_ntr < TR_MAX) {
+            g_tr[g_ntr].iface = iface; g_tr[g_ntr].name = strdup(names[i]); g_tr[g_ntr].fn = fn; g_tr[g_ntr].slot = i;
+            fn = g_thunks[g_ntr++];
+        }
+        tm_shim_def d = { iface, names[i], fn };
         tm_register_shims(&d, 1);
         wr32(vt + (uint32_t)i * 4u, tm_import_va(iface, names[i], 0));
     }
@@ -639,9 +668,9 @@ static void init_steam_objects(void) {
 static void shim_SteamAPI_Init(void)                { init_steam_objects(); TM_INFO("SteamAPI_Init() -> true (clean-room offline)"); RETC(1); }
 static void shim_SteamAPI_Shutdown(void)            { TM_INFO("SteamAPI_Shutdown()"); RETC(0); }
 static void shim_SteamAPI_RunCallbacks(void)        { RETC(0); }
-static void shim_SteamAPI_RegisterCallback(void)    { RETC(0); }
-static void shim_SteamAPI_UnregisterCallback(void)  { RETC(0); }
-static void shim_SteamAPI_RegisterCallResult(void)  { RETC(0); }
+static void shim_SteamAPI_RegisterCallback(void)    { tm_sd("Steam RegisterCallback id=%u obj=%08X", ARG(1), ARG(0)); RETC(0); }
+static void shim_SteamAPI_UnregisterCallback(void)  { tm_sd("Steam UnregisterCallback obj=%08X", ARG(0)); RETC(0); }
+static void shim_SteamAPI_RegisterCallResult(void)  { tm_sd("Steam RegisterCallResult id=%u call=%08X obj=%08X", ARG(0) ? rd32(ARG(0) + 8) : 0, ARG(1), ARG(0)); RETC(0); }
 static void shim_SteamAPI_UnregisterCallResult(void){ RETC(0); }
 static void shim_SteamGameServer_Shutdown(void)     { RETC(0); }
 static void shim_SteamUser(void)                    { init_steam_objects(); RETC(g_steam_user); }
