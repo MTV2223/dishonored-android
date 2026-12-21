@@ -1,0 +1,94 @@
+name: Update 0.1.3 - Steam call tracing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply source patch
+        run: |
+          set -euo pipefail
+          base64 --decode <<'PATCH' | gunzip > /tmp/update.patch
+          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
+          KNxZwc8RQpn4F/m/BDxyDwAA
+          PATCH
+          if git apply --reverse --check /tmp/update.patch 2>/dev/null; then
+            echo "Already applied."
+          else
+            git apply --check /tmp/update.patch
+            git apply /tmp/update.patch
+          fi
+
+      - name: Run clean-tree audit
+        run: python3 tools/audit_clean_tree.py
+
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+
+      - name: Restore persistent signing key
+        env:
+          DISHONORED_KEYSTORE_BASE64: ${{ secrets.DISHONORED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DISHONORED_KEYSTORE_BASE64" ]; then
+            echo "Missing repository secret: DISHONORED_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p work
+          printf '%s' "$DISHONORED_KEYSTORE_BASE64" | base64 --decode > work/release.keystore
+          keytool -list -keystore work/release.keystore -storepass dishonored -alias dishonored >/dev/null
+
+      - name: Build APK
+        run: |
+          chmod +x build.sh tools/build_lazy_all.sh tools/build_all.sh tools/fetch_deps.sh
+          ./build.sh --lazy
+          cat out/SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dishonored-0.1.3
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save source changes to the repository
+        run: |
+          git add -u
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "0.1.3: Steam call tracing"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
