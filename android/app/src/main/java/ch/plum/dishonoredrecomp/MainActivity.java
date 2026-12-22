@@ -70,7 +70,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             int count = nativePresentCount();
             long now = android.os.SystemClock.elapsedRealtime();
             if (count > 0 && now > fpsLastMs)
-                fpsView.setText(String.format(Locale.US, "%d FPS", Math.round((count - fpsLastCount) * 1000.0 / (now - fpsLastMs))));
+                fpsView.setText(String.format(Locale.US, "%d FPS", Math.round((count - fpsLastCount) * 1000.0 / (now - fpsLastMs)))
+                        + (touchPad == null || "off".equals(Launcher.get(prefs, "gyro")) ? ""
+                        : gyroRegistered ? String.format(Locale.US, "\ngyro %.2f %.2f > %s", lastGx, lastGy, touchPad.getGyroDebug())
+                        : "\ngyro not active"));
             fpsLastCount = count;
             fpsLastMs = now;
             ui.postDelayed(this, 1000);
@@ -106,10 +109,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private TextView kbdButton, padToggleButton, editButton, profButton;
     private android.hardware.SensorManager sensors;
     private boolean gyroRegistered;
+    private float lastGx, lastGy;
     private final android.hardware.SensorEventListener gyroListener = new android.hardware.SensorEventListener() {
         @Override public void onSensorChanged(android.hardware.SensorEvent ev) {
             if (touchPad == null || ev.values.length < 2) return;
             float gx = ev.values[0], gy = ev.values[1];
+            lastGx = gx; lastGy = gy;
             @SuppressWarnings("deprecation") int rot = getWindowManager().getDefaultDisplay().getRotation();
             if (rot == Surface.ROTATION_270) touchPad.setGyro(gx, gy);
             else touchPad.setGyro(-gx, -gy);

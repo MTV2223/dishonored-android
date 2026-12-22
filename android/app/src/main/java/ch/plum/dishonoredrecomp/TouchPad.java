@@ -169,11 +169,21 @@ public class TouchPad extends View {
         if (gyroMode == 0 || editMode) return;
         gyroSmX = gyroSmX * 0.5f + turnRight * 0.5f;
         gyroSmY = gyroSmY * 0.5f + lookUp * 0.5f;
-        float k = 0.35f * camSens * 32767f;
-        int nx = Math.abs(gyroSmX) < 0.03f ? 0 : clamp(gyroSmX * k);
-        int ny = Math.abs(gyroSmY) < 0.03f ? 0 : clamp(gyroSmY * k);
+        float k = 0.5f * camSens;
+        int nx = gyroOut(gyroSmX, k);
+        int ny = gyroOut(gyroSmY, k);
         if (nx != gyroRx || ny != gyroRy) { gyroRx = nx; gyroRy = ny; report(); }
     }
+
+    /** Skips the game's own stick dead zone (about 0.27), otherwise slow movements do nothing. */
+    private static int gyroOut(float rate, float k) {
+        if (Math.abs(rate) < 0.03f) return 0;
+        float f = Math.max(-1f, Math.min(1f, rate * k));
+        float mag = 0.28f + 0.72f * Math.abs(f);
+        return clamp(Math.signum(f) * mag * 32767f);
+    }
+
+    String getGyroDebug() { return gyroRx + " " + gyroRy; }
 
     void selectProfile(SharedPreferences p, int n) {
         p.edit().putInt("touchprofile", Math.max(1, Math.min(3, n))).apply();
