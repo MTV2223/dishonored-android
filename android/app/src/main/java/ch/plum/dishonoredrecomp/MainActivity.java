@@ -111,8 +111,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (touchPad == null || ev.values.length < 2) return;
             float gx = ev.values[0], gy = ev.values[1];
             @SuppressWarnings("deprecation") int rot = getWindowManager().getDefaultDisplay().getRotation();
-            if (rot == Surface.ROTATION_270) touchPad.setGyro(-gx, gy);
-            else touchPad.setGyro(gx, -gy);
+            if (rot == Surface.ROTATION_270) touchPad.setGyro(gx, gy);
+            else touchPad.setGyro(-gx, -gy);
         }
         @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
     };
