@@ -1,6 +1,7 @@
 package ch.plum.dishonoredrecomp;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -21,6 +22,12 @@ import android.view.View;
  *     RB (Block/Choke), L3 (Sprint), D-pad (Quick Slots), BACK (Journal), START (Pause)
  */
 public class TouchPad extends View {
+    /** Callbacks of the layout editor. */
+    public interface EditListener {
+        void onSelect(float radiusFraction, boolean toggle);
+        void onChanged();
+    }
+
     public interface Listener {
         void onPad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
         void onTap(float nx, float ny);
@@ -32,10 +39,11 @@ public class TouchPad extends View {
     static final int LT = -1, RT = -2;
 
     static final class Btn {
-        String label; final int bit; final boolean right; final float fx, fy, fr; final int color;
+        String label; final int bit; final boolean right; float fx, fy, fr; final float dfx, dfy, dfr; final int color;
         float cx, cy, r; int pointer = -1;
+        boolean toggle, latched;
         Btn(String label, int bit, boolean right, float fx, float fy, float fr, int color) {
-            this.label = label; this.bit = bit; this.right = right; this.fx = fx; this.fy = fy; this.fr = fr; this.color = color;
+            this.label = label; this.bit = bit; this.right = right; this.fx = dfx = fx; this.fy = dfy = fy; this.fr = dfr = fr; this.color = color;
         }
     }
 
@@ -70,6 +78,12 @@ public class TouchPad extends View {
     }
 
     private final Listener listener;
+    private EditListener editListener;
+    private boolean editMode, dragging;
+    private Btn selected;
+    private float dragDx, dragDy;
+    private int opacityPct = 100;
+    private String editHint = "";
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int stickPointer = -1, camPointer = -1;
@@ -99,9 +113,115 @@ public class TouchPad extends View {
     private boolean inStickZone(float x, float y) { return x < getWidth() * 0.42f && y > getHeight() * 0.42f; }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        for (Btn b : btns) { b.r = b.fr * h; b.cx = b.right ? w - b.fx * h : b.fx * h; b.cy = b.fy * h; }
+        relayout();
         ring.setStrokeWidth(Math.max(2f, h * 0.004f));
     }
+
+    private void relayout() {
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        for (Btn b : btns) { b.r = b.fr * h; b.cx = b.right ? w - b.fx * h : b.fx * h; b.cy = b.fy * h; }
+    }
+
+    // ---- layout editor ----
+    void setEditListener(EditListener l) { editListener = l; }
+    void setEditHint(String s) { editHint = s; invalidate(); }
+    boolean isEditMode() { return editMode; }
+    int getOpacityPct() { return opacityPct; }
+
+    void setEditMode(boolean on) {
+        reset();
+        editMode = on;
+        dragging = false;
+        selected = null;
+        invalidate();
+    }
+
+    void setSelectedToggle(boolean on) {
+        if (selected == null) return;
+        selected.toggle = on;
+        selected.latched = false;
+        invalidate();
+    }
+
+    void setOpacityPct(int pct) { opacityPct = Math.max(20, Math.min(100, pct)); invalidate(); }
+
+    void setSelectedRadius(float fr) {
+        if (selected == null) return;
+        selected.fr = fr;
+        selected.r = fr * getHeight();
+        moveTo(selected, selected.cx, selected.cy);
+        invalidate();
+    }
+
+    private void moveTo(Btn b, float x, float y) {
+        float w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        b.cx = Math.max(b.r, Math.min(w - b.r, x));
+        b.cy = Math.max(b.r, Math.min(h - b.r, y));
+        b.fy = b.cy / h;
+        b.fx = b.right ? (w - b.cx) / h : b.cx / h;
+    }
+
+    void resetLayout() {
+        for (Btn b : btns) { b.fx = b.dfx; b.fy = b.dfy; b.fr = b.dfr; b.toggle = false; b.latched = false; }
+        opacityPct = 100;
+        selected = null;
+        relayout();
+        invalidate();
+    }
+
+    void saveLayout(SharedPreferences p) {
+        StringBuilder sb = new StringBuilder();
+        for (Btn b : btns) sb.append(b.bit).append(',').append(b.fx).append(',').append(b.fy).append(',').append(b.fr).append(',').append(b.toggle ? 1 : 0).append(';');
+        p.edit().putString("touchlayout", sb.toString()).putInt("touchalpha", opacityPct).apply();
+    }
+
+    void loadLayout(SharedPreferences p) {
+        opacityPct = Math.max(20, Math.min(100, p.getInt("touchalpha", 100)));
+        String s = p.getString("touchlayout", "");
+        if (s == null || s.isEmpty()) return;
+        try {
+            for (String item : s.split(";")) {
+                String[] f = item.split(",");
+                if (f.length != 4 && f.length != 5) continue;
+                int bit = Integer.parseInt(f[0]);
+                for (Btn b : btns) if (b.bit == bit) {
+                    float fx = Float.parseFloat(f[1]), fy = Float.parseFloat(f[2]), fr = Float.parseFloat(f[3]);
+                    if (fx >= 0f && fx <= 3f && fy >= 0f && fy <= 1f && fr >= 0.02f && fr <= 0.2f) { b.fx = fx; b.fy = fy; b.fr = fr; }
+                    b.toggle = f.length == 5 && "1".equals(f[4]);
+                }
+            }
+        } catch (RuntimeException ignored) { }
+        relayout();
+    }
+
+    private boolean editTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                Btn b = hit(x, y);
+                dragging = b != null;
+                if (b != null) {
+                    selected = b; dragDx = x - b.cx; dragDy = y - b.cy;
+                    if (editListener != null) editListener.onSelect(b.fr, b.toggle);
+                }
+                break;
+            }
+            case MotionEvent.ACTION_MOVE:
+                if (dragging && selected != null) moveTo(selected, x - dragDx, y - dragDy);
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragging && editListener != null) editListener.onChanged();
+                dragging = false;
+                break;
+        }
+        invalidate();
+        return true;
+    }
+
+    private int a(int alpha) { return Math.round(alpha * opacityPct / 100f); }
 
     private Btn hit(float x, float y) {
         for (Btn b : btns) {
@@ -112,6 +232,7 @@ public class TouchPad extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (editMode) return editTouch(e);
         int act = e.getActionMasked(), idx = e.getActionIndex(), id = e.getPointerId(idx);
         switch (act) {
             case MotionEvent.ACTION_DOWN:
@@ -120,6 +241,7 @@ public class TouchPad extends View {
                 Btn b = hit(x, y);
                 if (b != null && b.pointer < 0) {
                     b.pointer = id;
+                    if (b.toggle) b.latched = !b.latched;
                     if ((b.bit == RT || b.bit == LT) && camPointer < 0 && fireAimPointer < 0) {
                         fireAimPointer = id; fireAimX = x; fireAimY = y; fireAimLast = e.getEventTime();
                     }
@@ -194,7 +316,7 @@ public class TouchPad extends View {
     void reset() {
         stickPointer = camPointer = pendingPointer = fireAimPointer = -1;
         camDx = camDy = 0;
-        for (Btn b : btns) b.pointer = -1;
+        for (Btn b : btns) { b.pointer = -1; b.latched = false; }
         report();
         invalidate();
     }
@@ -204,7 +326,7 @@ public class TouchPad extends View {
     private void report() {
         int buttons = 0, lt = 0, rt = 0, lx = 0, ly = 0, rx = 0, ry = 0;
         for (Btn b : btns) {
-            if (b.pointer < 0) continue;
+            if (b.pointer < 0 && !b.latched) continue;
             if (b.bit == LT) lt = 255;
             else if (b.bit == RT) rt = 255;
             else buttons |= b.bit;
@@ -236,15 +358,34 @@ public class TouchPad extends View {
 
     @Override protected void onDraw(Canvas c) {
         float h = getHeight();
+        if (editMode) c.drawColor(Color.argb(110, 0, 0, 0));
         for (Btn b : btns) {
-            boolean on = b.pointer >= 0;
-            fill.setColor(on ? Color.argb(165, Color.red(b.color), Color.green(b.color), Color.blue(b.color)) : Color.argb(46, 255, 255, 255));
+            boolean on = b.pointer >= 0 || b.latched;
+            fill.setColor(on ? Color.argb(a(165), Color.red(b.color), Color.green(b.color), Color.blue(b.color)) : Color.argb(a(46), 255, 255, 255));
             c.drawCircle(b.cx, b.cy, b.r, fill);
-            ring.setColor(Color.argb(on ? 235 : 125, Color.red(b.color), Color.green(b.color), Color.blue(b.color)));
+            ring.setColor(Color.argb(a(on ? 235 : 125), Color.red(b.color), Color.green(b.color), Color.blue(b.color)));
             c.drawCircle(b.cx, b.cy, b.r, ring);
-            text.setColor(Color.argb(on ? 255 : 210, 255, 255, 255));
+            text.setColor(Color.argb(a(on ? 255 : 210), 255, 255, 255));
             text.setTextSize(h * (b.label.length() > 2 ? 0.022f : 0.038f));
             c.drawText(b.label, b.cx, b.cy + text.getTextSize() * 0.36f, text);
+            if (b.toggle) {
+                fill.setColor(Color.argb(a(230), 255, 255, 255));
+                c.drawCircle(b.cx + b.r * 0.72f, b.cy - b.r * 0.72f, b.r * 0.15f, fill);
+            }
+            if (editMode) {
+                boolean sel = b == selected;
+                float sw = ring.getStrokeWidth();
+                ring.setStrokeWidth(sel ? sw * 2.5f : sw);
+                ring.setColor(Color.argb(sel ? 255 : 150, 255, 255, 255));
+                c.drawCircle(b.cx, b.cy, b.r + sw * 2f, ring);
+                ring.setStrokeWidth(sw);
+            }
+        }
+        if (editMode) {
+            text.setColor(Color.WHITE);
+            text.setTextSize(h * 0.034f);
+            c.drawText(editHint, getWidth() / 2f, h * 0.12f, text);
+            return;
         }
         if (stickPointer >= 0) {
             float r = stickRadius();

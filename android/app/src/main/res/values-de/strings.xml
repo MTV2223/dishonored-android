@@ -73,4 +73,10 @@
     <string name="starting_game">"Dishonored.exe wird gestartet …"</string>
     <string name="touch_strike">"ANGRIFF"</string>
     <string name="touch_power">"KRAFT"</string>
+    <string name="touch_edit_size">"Größe"</string>
+    <string name="touch_edit_opacity">"Deckkraft"</string>
+    <string name="touch_edit_reset">"Zurücksetzen"</string>
+    <string name="touch_edit_done">"Fertig"</string>
+    <string name="touch_edit_hint">"Button ziehen zum Verschieben. Antippen für Größe oder Umschalten (Tippen an, Tippen aus)."</string>
+    <string name="touch_edit_toggle">"Umschalten"</string>
 </resources>

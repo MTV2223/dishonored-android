@@ -25,6 +25,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.io.File;
@@ -102,7 +103,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean touchOverlayUserState;
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton;
+    private TextView kbdButton, padToggleButton, editButton;
+    private LinearLayout editPanel;
+    private SeekBar sizeBar, alphaBar;
+    private TextView sizeLabel, alphaLabel, resetBtn, doneBtn, toggleBtn;
+    private boolean toggleOn;
+    private boolean editing;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -170,6 +176,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 ui.postDelayed(touchPress, 55);
             }
         });
+        touchPad.loadLayout(prefs);
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -189,6 +196,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         padToggleButton.setVisibility(View.GONE);
         topTools.addView(padToggleButton);
+        editButton = new TextView(this);
+        editButton.setText("\u270E");
+        editButton.setTextSize(22);
+        editButton.setTextColor(Color.argb(170, 255, 255, 255));
+        editButton.setPadding(16, 12, 16, 12);
+        editButton.setOnClickListener(v -> setEditMode(!editing));
+        editButton.setVisibility(View.GONE);
+        topTools.addView(editButton);
         kbdButton = new TextView(this);
         kbdButton.setText("\u2328");
         kbdButton.setTextSize(22);
@@ -198,6 +213,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         kbdButton.setVisibility(View.GONE);
         topTools.addView(kbdButton);
         frame.addView(topTools, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+        buildEditPanel(frame);
 
         fpsView = new TextView(this);
         fpsView.setTextSize(14);
@@ -772,6 +789,115 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         updateTouchPad();
         sendMergedPad();
     }
+    private TextView panelButton(int stringId) {
+        TextView b = new TextView(this);
+        b.setText(S.t(stringId));
+        b.setTextSize(15);
+        b.setTextColor(Color.WHITE);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(36, 18, 36, 18);
+        b.setBackgroundColor(Color.argb(110, 255, 255, 255));
+        return b;
+    }
+
+    private void buildEditPanel(FrameLayout frame) {
+        editPanel = new LinearLayout(this);
+        editPanel.setOrientation(LinearLayout.VERTICAL);
+        editPanel.setBackgroundColor(Color.argb(215, 12, 14, 20));
+        editPanel.setPadding(32, 20, 32, 20);
+        sizeLabel = new TextView(this); alphaLabel = new TextView(this);
+        for (TextView l : new TextView[] { sizeLabel, alphaLabel }) { l.setTextColor(Color.WHITE); l.setTextSize(13); }
+        sizeBar = new SeekBar(this); sizeBar.setMax(100); sizeBar.setEnabled(false);
+        alphaBar = new SeekBar(this); alphaBar.setMax(100);
+        sizeBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (user) touchPad.setSelectedRadius(0.035f + p / 100f * 0.095f);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { touchPad.saveLayout(prefs); }
+        });
+        alphaBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (user) touchPad.setOpacityPct(20 + Math.round(p * 0.8f));
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { touchPad.saveLayout(prefs); }
+        });
+        editPanel.addView(sizeLabel);
+        editPanel.addView(sizeBar);
+        editPanel.addView(alphaLabel);
+        editPanel.addView(alphaBar);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, 16, 0, 0);
+        toggleBtn = panelButton(R.string.touch_edit_toggle);
+        toggleBtn.setEnabled(false);
+        toggleBtn.setAlpha(0.45f);
+        toggleBtn.setOnClickListener(v -> { toggleOn = !toggleOn; touchPad.setSelectedToggle(toggleOn); showToggle(); touchPad.saveLayout(prefs); });
+        resetBtn = panelButton(R.string.touch_edit_reset);
+        doneBtn = panelButton(R.string.touch_edit_done);
+        resetBtn.setOnClickListener(v -> {
+            touchPad.resetLayout();
+            sizeBar.setEnabled(false);
+            toggleOn = false; toggleBtn.setEnabled(false); toggleBtn.setAlpha(0.45f); showToggle();
+            alphaBar.setProgress(100);
+            touchPad.saveLayout(prefs);
+        });
+        doneBtn.setOnClickListener(v -> setEditMode(false));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(0, 0, 12, 0);
+        row.addView(toggleBtn, lp);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp3.setMargins(12, 0, 12, 0);
+        row.addView(resetBtn, lp3);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.setMargins(12, 0, 0, 0);
+        row.addView(doneBtn, lp2);
+        editPanel.addView(row);
+        editPanel.setVisibility(View.GONE);
+        int w = Math.round(getResources().getDisplayMetrics().widthPixels * 0.42f);
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        fp.bottomMargin = 24;
+        frame.addView(editPanel, fp);
+        touchPad.setEditListener(new TouchPad.EditListener() {
+            @Override public void onSelect(float fr, boolean toggle) {
+                sizeBar.setEnabled(true);
+                toggleOn = toggle; toggleBtn.setEnabled(true); toggleBtn.setAlpha(1f); showToggle();
+                sizeBar.setProgress(Math.max(0, Math.min(100, Math.round((fr - 0.035f) / 0.095f * 100f))));
+            }
+            @Override public void onChanged() { touchPad.saveLayout(prefs); }
+        });
+    }
+
+    private void showToggle() {
+        toggleBtn.setText((toggleOn ? "\u2713 " : "") + S.t(R.string.touch_edit_toggle));
+        toggleBtn.setBackgroundColor(Color.argb(toggleOn ? 200 : 110, 255, 255, 255));
+        toggleBtn.setTextColor(toggleOn ? Color.BLACK : Color.WHITE);
+    }
+
+    private void setEditMode(boolean on) {
+        if (on == editing || touchPad == null) return;
+        editing = on;
+        touchPad.setEditMode(on);
+        editPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            sizeLabel.setText(S.t(R.string.touch_edit_size));
+            alphaLabel.setText(S.t(R.string.touch_edit_opacity));
+            resetBtn.setText(S.t(R.string.touch_edit_reset));
+            doneBtn.setText(S.t(R.string.touch_edit_done));
+            touchPad.setEditHint(S.t(R.string.touch_edit_hint));
+            sizeBar.setEnabled(false);
+            toggleOn = false; toggleBtn.setEnabled(false); toggleBtn.setAlpha(0.45f); showToggle();
+            alphaBar.setProgress(Math.round((touchPad.getOpacityPct() - 20) / 0.8f));
+            editPanel.bringToFront();
+            java.util.Arrays.fill(touchState, 0);
+            sendMergedPad();
+        } else {
+            touchPad.saveLayout(prefs);
+        }
+        if (editButton != null) editButton.setAlpha(on ? 1.0f : 0.8f);
+    }
+
     void updateTouchPad() {
         String mode = Launcher.get(prefs, "touch");
         boolean show = started && (touchOverlayOverride
@@ -785,6 +911,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             java.util.Arrays.fill(touchState, 0);
             if (started) sendMergedPad();
         }
+        if (!show && editing) setEditMode(false);
+        if (editButton != null) editButton.setVisibility(show ? View.VISIBLE : View.GONE);
         if (padToggleButton != null) padToggleButton.setAlpha(show ? 1.0f : 0.45f);
     }
 
