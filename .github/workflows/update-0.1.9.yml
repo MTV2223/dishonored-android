@@ -1,0 +1,97 @@
+name: Update 0.1.9 - gyro sensitivity fix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply source patch
+        run: |
+          set -euo pipefail
+          base64 --decode <<'PATCH' | gunzip > /tmp/update.patch
+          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
+          PATCH
+          if git apply --reverse --check /tmp/update.patch 2>/dev/null; then
+            echo "Already applied."
+          else
+            git apply --check /tmp/update.patch
+            git apply /tmp/update.patch
+          fi
+
+      - name: Run clean-tree audit
+        run: python3 tools/audit_clean_tree.py
+
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+
+      - name: Restore persistent signing key
+        env:
+          DISHONORED_KEYSTORE_BASE64: ${{ secrets.DISHONORED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DISHONORED_KEYSTORE_BASE64" ]; then
+            echo "Missing repository secret: DISHONORED_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p work
+          printf '%s' "$DISHONORED_KEYSTORE_BASE64" | base64 --decode > work/release.keystore
+          keytool -list -keystore work/release.keystore -storepass dishonored -alias dishonored >/dev/null
+
+      - name: Build APK
+        run: |
+          chmod +x build.sh tools/build_lazy_all.sh tools/build_all.sh tools/fetch_deps.sh
+          ./build.sh --lazy
+          cat out/SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dishonored-0.1.9
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save source changes to the repository
+        run: |
+          git add -u
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "0.1.9: gyro sensitivity fix"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
