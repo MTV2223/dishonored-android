@@ -80,7 +80,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private SharedPreferences prefs;
     private CustomDriverManager customDrivers;
     private volatile GameImporter importer;
-    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 15, REQ_EXPORT_LOG = 16;
+    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 15, REQ_EXPORT_LOG = 16, REQ_BACKUP = 17, REQ_RESTORE = 18;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;
     private boolean surfaceReady, startPending, overlayPinned, resumed;
@@ -103,7 +103,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean touchOverlayUserState;
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton, editButton;
+    private TextView kbdButton, padToggleButton, editButton, profButton;
+    private android.hardware.SensorManager sensors;
+    private boolean gyroRegistered;
+    private final android.hardware.SensorEventListener gyroListener = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent ev) {
+            if (touchPad == null || ev.values.length < 2) return;
+            float gx = ev.values[0], gy = ev.values[1];
+            @SuppressWarnings("deprecation") int rot = getWindowManager().getDefaultDisplay().getRotation();
+            if (rot == Surface.ROTATION_270) touchPad.setGyro(-gx, gy);
+            else touchPad.setGyro(gx, -gy);
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+    };
     private LinearLayout editPanel;
     private SeekBar sizeBar, alphaBar;
     private TextView sizeLabel, alphaLabel, resetBtn, doneBtn, toggleBtn;
@@ -196,6 +208,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         padToggleButton.setVisibility(View.GONE);
         topTools.addView(padToggleButton);
+        profButton = new TextView(this);
+        profButton.setText("P" + touchPad.getProfile());
+        profButton.setTextSize(15);
+        profButton.setTextColor(Color.argb(170, 255, 255, 255));
+        profButton.setPadding(16, 12, 16, 12);
+        profButton.setOnClickListener(v -> {
+            int n = touchPad.getProfile() % 3 + 1;
+            touchPad.selectProfile(prefs, n);
+            profButton.setText("P" + n);
+            if (editing) {
+                sizeBar.setEnabled(false);
+                toggleOn = false; toggleBtn.setEnabled(false); toggleBtn.setAlpha(0.45f); showToggle();
+                alphaBar.setProgress(Math.round((touchPad.getOpacityPct() - 20) / 0.8f));
+            }
+        });
+        profButton.setVisibility(View.GONE);
+        topTools.addView(profButton);
         editButton = new TextView(this);
         editButton.setText("\u270E");
         editButton.setTextSize(22);
@@ -308,6 +337,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 launcher.setStatusNotice(S.t(R.string.log_copied));
             }
             @Override public void exportLog() { pickExportLog(); }
+            @Override public void backupSaves() {
+                Intent bi = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                bi.addCategory(Intent.CATEGORY_OPENABLE);
+                bi.setType("application/zip");
+                bi.putExtra(Intent.EXTRA_TITLE, "dishonored-saves.zip");
+                try { startActivityForResult(bi, REQ_BACKUP); } catch (Exception e) { launcher.setStatusNotice(S.f(R.string.no_picker, e.getMessage())); }
+            }
+            @Override public void restoreSaves() {
+                Intent ri = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                ri.addCategory(Intent.CATEGORY_OPENABLE);
+                ri.setType("*/*");
+                try { startActivityForResult(ri, REQ_RESTORE); } catch (Exception e) { launcher.setStatusNotice(S.f(R.string.no_picker, e.getMessage())); }
+            }
             @Override public void quit() { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }
         });
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -427,12 +469,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     @Override protected void onPause() {
         resumed = false;
+        applyInputSettings();
         if (started) nativePause(true);
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        applyInputSettings();
         immersive();
         if (started && surfaceReady) nativePause(false);
     }
@@ -528,6 +572,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_BACKUP || req == REQ_RESTORE) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri su = data.getData();
+            final File sdir = savesDir();
+            final boolean backup = req == REQ_BACKUP;
+            new Thread(() -> {
+                try {
+                    int n = backup ? SaveBackup.zip(getContentResolver(), su, sdir) : SaveBackup.unzip(getContentResolver(), su, sdir);
+                    ui.post(() -> launcher.setStatusNotice(S.f(backup ? R.string.saves_backed_up : R.string.saves_restored, n)));
+                } catch (Exception e) {
+                    ui.post(() -> launcher.setStatusNotice(S.f(backup ? R.string.saves_backup_failed : R.string.saves_restore_failed, String.valueOf(e.getMessage()))));
+                }
+            }, "saves-io").start();
+            return;
+        }
         if (req == REQ_EXPORT_LOG) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri dst = data.getData();
@@ -583,7 +642,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int w = Math.max(surfaceW, surfaceH), h = Math.min(surfaceW, surfaceH);
         if (w <= 0 || h <= 0) { w = 1280; h = 720; }
         if ("native".equals(r)) return new int[] { w, h };
-        int th = "900p".equals(r) ? 900 : ("540p".equals(r) ? 540 : 720);
+        int th = 720;
+        try { if (r.endsWith("p")) th = Integer.parseInt(r.substring(0, r.length() - 1)); } catch (NumberFormatException ignored) { }
         int tw = Math.max(640, (int) Math.round((double) th * w / h) & ~1);
         return new int[] { tw, th };
     }
@@ -595,6 +655,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
         padToggleButton.setVisibility(View.VISIBLE);
+        applyInputSettings();
         if ("1".equals(Launcher.get(prefs, "showfps"))) {
             fpsView.setVisibility(View.VISIBLE);
             fpsView.bringToFront();
@@ -869,6 +930,29 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
     }
 
+    /** Camera sensitivity, fixed stick and gyro, from the launcher settings. */
+    private void applyInputSettings() {
+        if (touchPad == null) return;
+        float sens = 1f;
+        try { sens = Integer.parseInt(Launcher.get(prefs, "camsens")) / 100f; } catch (NumberFormatException ignored) { }
+        touchPad.setCamSens(sens);
+        touchPad.setFixedStick("fixed".equals(Launcher.get(prefs, "stick")));
+        String g = Launcher.get(prefs, "gyro");
+        int mode = "always".equals(g) ? 2 : "aim".equals(g) ? 1 : 0;
+        touchPad.setGyroMode(mode);
+        boolean want = mode != 0 && started && resumed && touchPad.getVisibility() == View.VISIBLE;
+        if (want && !gyroRegistered) {
+            if (sensors == null) sensors = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            android.hardware.Sensor gs = sensors == null ? null : sensors.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE);
+            if (gs != null) gyroRegistered = sensors.registerListener(gyroListener, gs, android.hardware.SensorManager.SENSOR_DELAY_GAME);
+        } else if (!want && gyroRegistered) {
+            sensors.unregisterListener(gyroListener);
+            gyroRegistered = false;
+            touchPad.setGyroMode(mode);
+            touchPad.setGyro(0f, 0f);
+        }
+    }
+
     private void showToggle() {
         toggleBtn.setText((toggleOn ? "\u2713 " : "") + S.t(R.string.touch_edit_toggle));
         toggleBtn.setBackgroundColor(Color.argb(toggleOn ? 200 : 110, 255, 255, 255));
@@ -913,6 +997,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (!show && editing) setEditMode(false);
         if (editButton != null) editButton.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (profButton != null) profButton.setVisibility(show ? View.VISIBLE : View.GONE);
+        applyInputSettings();
         if (padToggleButton != null) padToggleButton.setAlpha(show ? 1.0f : 0.45f);
     }
 
@@ -928,6 +1014,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (v == null) v = (android.os.Vibrator) a.getSystemService(VIBRATOR_SERVICE);
         if (v == null || !v.hasVibrator()) return;
+        if ("off".equals(Launcher.get(a.prefs, "rumble"))) { v.cancel(); return; }
         if (amp <= 0) { v.cancel(); return; }
         try { v.vibrate(android.os.VibrationEffect.createOneShot(1500, Math.max(1, amp))); }
         catch (Exception e) { Log.w(TAG, "vibrate", e); }

@@ -37,6 +37,8 @@ final class Launcher {
         String customDriverName();
         void copyLog();
         void exportLog();
+        void backupSaves();
+        void restoreSaves();
         void quit();
     }
 
@@ -217,26 +219,42 @@ final class Launcher {
         f.requestFocus();
     }
 
-    static final String[] SETTING_KEYS = { "lang", "res", "driver", "fps", "touch", "log", "showfps" };
+    static final String[] SETTING_KEYS = { "preset", "lang", "res", "driver", "fps", "touch", "log", "showfps", "camsens", "gyro", "stick", "rumble" };
     static final int[] SETTING_LABELS = {
-            R.string.set_lang, R.string.set_res, R.string.set_driver,
-            R.string.set_fps, R.string.set_touch, R.string.set_log, R.string.set_showfps
+            R.string.set_preset, R.string.set_lang, R.string.set_res, R.string.set_driver,
+            R.string.set_fps, R.string.set_touch, R.string.set_log, R.string.set_showfps,
+            R.string.set_camsens, R.string.set_gyro, R.string.set_stick, R.string.set_rumble
     };
     static final String[] SETTING_VALS = {
+            "battery|balanced|max|custom",
             "English|German",
-            "720p|900p|native|540p",
+            "720p|900p|native|540p|1080p|480p",
             "auto|turnip|system|custom",
             "120|90|60|30",
             "auto|on|off",
             "0|1",
             "0|1",
+            "100|125|150|200|50|75",
+            "off|aim|always",
+            "floating|fixed",
+            "on|off",
     };
     static final int[] SETTING_VAL_LABELS = {
-            R.string.set_lang_vals, R.string.set_res_vals, R.string.set_driver_vals,
-            R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_showfps_vals
+            R.string.set_preset_vals, R.string.set_lang_vals, R.string.set_res_vals, R.string.set_driver_vals,
+            R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_showfps_vals,
+            R.string.set_camsens_vals, R.string.set_gyro_vals, R.string.set_stick_vals, R.string.set_rumble_vals
     };
 
+    private static String presetOf(SharedPreferences p) {
+        String res = get(p, "res"), fps = get(p, "fps");
+        if (res.equals("540p") && fps.equals("30")) return "battery";
+        if (res.equals("720p") && fps.equals("60")) return "balanced";
+        if (res.equals("native") && fps.equals("120")) return "max";
+        return "custom";
+    }
+
     static String get(SharedPreferences p, String key) {
+        if (key.equals("preset")) return presetOf(p);
         if (key.equals("lang") && !p.contains("lang")) return S.defaultLang();
         for (int i = 0; i < SETTING_KEYS.length; i++)
             if (SETTING_KEYS[i].equals(key)) return p.getString(key, SETTING_VALS[i].split("\\|")[0]);
@@ -275,6 +293,19 @@ final class Launcher {
             };
             refresh.run();
             b.setOnClickListener(x -> {
+                if (key.equals("preset")) {
+                    String[] order = { "battery", "balanced", "max" };
+                    String pcur = get(prefs, "preset");
+                    int pi = -1;
+                    for (int pk = 0; pk < order.length; pk++) if (order[pk].equals(pcur)) pi = pk;
+                    String pnext = order[(pi + 1) % order.length];
+                    prefs.edit()
+                            .putString("res", pnext.equals("battery") ? "540p" : pnext.equals("max") ? "native" : "720p")
+                            .putString("fps", pnext.equals("battery") ? "30" : pnext.equals("max") ? "120" : "60")
+                            .apply();
+                    showSettings();
+                    return;
+                }
                 String cur = get(prefs, key);
                 int i = 0; for (int k = 0; k < vals.length; k++) if (vals[k].equals(cur)) i = k;
                 String next = vals[(i + 1) % vals.length];
@@ -302,6 +333,8 @@ final class Launcher {
                     : S.t(R.string.btn_clear_jit);
             panel.addView(button(label, false, x -> { act.clearJitCache(); showSettings(); }));
         }
+        panel.addView(button(S.t(R.string.btn_backup_saves), false, x -> act.backupSaves()));
+        panel.addView(button(S.t(R.string.btn_restore_saves), false, x -> act.restoreSaves()));
         panel.addView(button(S.t(R.string.btn_copy_log), false, x -> act.copyLog()));
         panel.addView(button(S.t(R.string.btn_export_log), false, x -> act.exportLog()));
         TextView note = text(S.t(R.string.settings_note), 12, DIM, false);

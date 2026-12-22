@@ -33,7 +33,7 @@
     <string name="set_lang">"Sprache"</string>
     <string name="set_lang_vals">"English|Deutsch"</string>
     <string name="set_res">"Auflösung"</string>
-    <string name="set_res_vals">"720p (empfohlen)|900p|Nativ|540p (Leistung)"</string>
+    <string name="set_res_vals">"720p (empfohlen)|900p|Nativ|540p (Leistung)|1080p|480p (sehr niedrig)"</string>
     <string name="set_fps">"Bildrate"</string>
     <string name="set_fps_vals">"120 fps|90 fps|60 fps (empfohlen)|30 fps (stromsparend)"</string>
     <string name="set_touch">"Touch-Steuerung"</string>
@@ -79,4 +79,20 @@
     <string name="touch_edit_done">"Fertig"</string>
     <string name="touch_edit_hint">"Button ziehen zum Verschieben. Antippen für Größe oder Umschalten (Tippen an, Tippen aus)."</string>
     <string name="touch_edit_toggle">"Umschalten"</string>
+    <string name="set_preset">"Voreinstellung"</string>
+    <string name="set_preset_vals">"Akkusparer|Ausgewogen|Maximale Leistung|benutzerdefiniert"</string>
+    <string name="set_camsens">"Kameraempfindlichkeit"</string>
+    <string name="set_camsens_vals">"100% (Standard)|125%|150%|200%|50%|75%"</string>
+    <string name="set_gyro">"Gyro-Zielen"</string>
+    <string name="set_gyro_vals">"aus|nur beim Zielen|immer"</string>
+    <string name="set_stick">"Bewegungs-Stick"</string>
+    <string name="set_stick_vals">"frei|fest (verschiebbar)"</string>
+    <string name="set_rumble">"Vibration"</string>
+    <string name="set_rumble_vals">"an|aus"</string>
+    <string name="btn_backup_saves">"SPIELSTÄNDE SICHERN (ZIP)"</string>
+    <string name="btn_restore_saves">"SPIELSTÄNDE WIEDERHERSTELLEN (ERSETZT DATEIEN)"</string>
+    <string name="saves_backed_up">"%1$d Spielstand-Dateien gesichert."</string>
+    <string name="saves_restored">"%1$d Spielstand-Dateien wiederhergestellt."</string>
+    <string name="saves_backup_failed">"Sicherung fehlgeschlagen: %1$s"</string>
+    <string name="saves_restore_failed">"Wiederherstellung fehlgeschlagen: %1$s"</string>
 </resources>

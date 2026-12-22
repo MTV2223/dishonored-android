@@ -9,8 +9,8 @@ android {
         applicationId = "ch.plum.dishonoredrecomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.1.6"
+        versionCode = 8
+        versionName = "0.1.7"
         ndk { abiFilters += "arm64-v8a" }
     }
     // libdishonoredrecomp.so (clean-room runtime + Lazy JIT or local self-built AOT bundle)

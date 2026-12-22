@@ -67,7 +67,9 @@ public class TouchPad extends View {
             new Btn("▼", DDOWN, false, 0.22f, 0.32f, 0.048f, GREY),
             new Btn("◀", DLEFT, false, 0.11f, 0.22f, 0.048f, GREY),
             new Btn("▶", DRIGHT, false, 0.33f, 0.22f, 0.048f, GREY),
+            new Btn("", 0, false, 0.24f, 0.72f, 0.13f, GREY),   // fixed-stick base (index 15)
     };
+    private final Btn stickBtn = btns[15];
 
     void refreshLabels() {
         for (Btn b : btns) {
@@ -83,6 +85,12 @@ public class TouchPad extends View {
     private Btn selected;
     private float dragDx, dragDy;
     private int opacityPct = 100;
+    private boolean fixedStick;
+    private float camSens = 1f;
+    private int gyroMode;            // 0 off, 1 only while a trigger is held, 2 always
+    private int gyroRx, gyroRy;
+    private float gyroSmX, gyroSmY;
+    private int profile = 1;
     private String editHint = "";
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -108,9 +116,12 @@ public class TouchPad extends View {
         setHapticFeedbackEnabled(true);
     }
 
-    private float stickRadius() { return getHeight() * 0.13f; }
+    private float stickRadius() { return fixedStick ? stickBtn.r : getHeight() * 0.13f; }
     private float tapSlop() { return Math.max(14f, getHeight() * 0.018f); }
-    private boolean inStickZone(float x, float y) { return x < getWidth() * 0.42f && y > getHeight() * 0.42f; }
+    private boolean inStickZone(float x, float y) {
+        if (fixedStick) { float dx = x - stickBtn.cx, dy = y - stickBtn.cy, rr = stickBtn.r * 1.5f; return dx * dx + dy * dy <= rr * rr; }
+        return x < getWidth() * 0.42f && y > getHeight() * 0.42f;
+    }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         relayout();
@@ -138,11 +149,41 @@ public class TouchPad extends View {
     }
 
     void setSelectedToggle(boolean on) {
-        if (selected == null) return;
+        if (selected == null || selected == stickBtn) return;
         selected.toggle = on;
         selected.latched = false;
         invalidate();
     }
+
+    void setFixedStick(boolean on) { if (fixedStick != on) { fixedStick = on; invalidate(); } }
+    void setCamSens(float s) { camSens = Math.max(0.2f, Math.min(3f, s)); }
+    int getProfile() { return profile; }
+
+    void setGyroMode(int m) {
+        gyroMode = m;
+        if (m == 0 && (gyroRx != 0 || gyroRy != 0)) { gyroRx = gyroRy = 0; gyroSmX = gyroSmY = 0; report(); }
+    }
+
+    /** Angular rates in rad/s: turnRight is positive when the player should turn right, lookUp when aiming up. */
+    void setGyro(float turnRight, float lookUp) {
+        if (gyroMode == 0 || editMode) return;
+        gyroSmX = gyroSmX * 0.5f + turnRight * 0.5f;
+        gyroSmY = gyroSmY * 0.5f + lookUp * 0.5f;
+        float k = 0.35f * camSens * 32767f;
+        int nx = Math.abs(gyroSmX) < 0.03f ? 0 : clamp(gyroSmX * k);
+        int ny = Math.abs(gyroSmY) < 0.03f ? 0 : clamp(gyroSmY * k);
+        if (nx != gyroRx || ny != gyroRy) { gyroRx = nx; gyroRy = ny; report(); }
+    }
+
+    void selectProfile(SharedPreferences p, int n) {
+        p.edit().putInt("touchprofile", Math.max(1, Math.min(3, n))).apply();
+        resetLayout();
+        loadLayout(p);
+        invalidate();
+    }
+
+    private static String layoutKey(int p) { return p == 1 ? "touchlayout" : "touchlayout" + p; }
+    private static String alphaKey(int p) { return p == 1 ? "touchalpha" : "touchalpha" + p; }
 
     void setOpacityPct(int pct) { opacityPct = Math.max(20, Math.min(100, pct)); invalidate(); }
 
@@ -174,12 +215,13 @@ public class TouchPad extends View {
     void saveLayout(SharedPreferences p) {
         StringBuilder sb = new StringBuilder();
         for (Btn b : btns) sb.append(b.bit).append(',').append(b.fx).append(',').append(b.fy).append(',').append(b.fr).append(',').append(b.toggle ? 1 : 0).append(';');
-        p.edit().putString("touchlayout", sb.toString()).putInt("touchalpha", opacityPct).apply();
+        p.edit().putString(layoutKey(profile), sb.toString()).putInt(alphaKey(profile), opacityPct).apply();
     }
 
     void loadLayout(SharedPreferences p) {
-        opacityPct = Math.max(20, Math.min(100, p.getInt("touchalpha", 100)));
-        String s = p.getString("touchlayout", "");
+        profile = Math.max(1, Math.min(3, p.getInt("touchprofile", 1)));
+        opacityPct = Math.max(20, Math.min(100, p.getInt(alphaKey(profile), 100)));
+        String s = p.getString(layoutKey(profile), "");
         if (s == null || s.isEmpty()) return;
         try {
             for (String item : s.split(";")) {
@@ -225,6 +267,7 @@ public class TouchPad extends View {
 
     private Btn hit(float x, float y) {
         for (Btn b : btns) {
+            if (b == stickBtn && !(fixedStick && editMode)) continue;
             float dx = x - b.cx, dy = y - b.cy, rr = b.r * 1.22f;
             if (dx * dx + dy * dy <= rr * rr) return b;
         }
@@ -247,7 +290,9 @@ public class TouchPad extends View {
                     }
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 } else if (b == null) {
-                    if (pendingPointer < 0) {
+                    if (fixedStick && stickPointer < 0 && inStickZone(x, y)) {
+                        stickPointer = id; stickX0 = stickBtn.cx; stickY0 = stickBtn.cy; stickX = x; stickY = y;
+                    } else if (pendingPointer < 0) {
                         pendingPointer = id;
                         pendingX0 = x; pendingY0 = y;
                         pendingDownAt = e.getEventTime();
@@ -338,8 +383,9 @@ public class TouchPad extends View {
             lx = clamp(dx * 32767f); ly = clamp(-dy * 32767f);
         }
         if (camPointer >= 0 || fireAimPointer >= 0) {
-            rx = clamp(camDx / 0.85f * 32767f); ry = clamp(-camDy / 0.85f * 32767f);
+            rx = clamp(camDx * camSens / 0.85f * 32767f); ry = clamp(-camDy * camSens / 0.85f * 32767f);
         }
+        if (gyroMode == 2 || (gyroMode == 1 && (lt > 0 || rt > 0))) { rx = clamp(rx + gyroRx); ry = clamp(ry + gyroRy); }
         if (buttons != lastButtons || lt != lastLt || rt != lastRt || lx != lastLx || ly != lastLy || rx != lastRx || ry != lastRy) {
             lastButtons = buttons; lastLt = lt; lastRt = rt; lastLx = lx; lastLy = ly; lastRx = rx; lastRy = ry;
             listener.onPad(buttons, lt, rt, lx, ly, rx, ry);
@@ -360,6 +406,19 @@ public class TouchPad extends View {
         float h = getHeight();
         if (editMode) c.drawColor(Color.argb(110, 0, 0, 0));
         for (Btn b : btns) {
+            if (b == stickBtn) {
+                if (fixedStick && editMode) {
+                    boolean sel = b == selected;
+                    float sw = ring.getStrokeWidth();
+                    fill.setColor(Color.argb(a(46), 255, 255, 255));
+                    c.drawCircle(b.cx, b.cy, b.r, fill);
+                    ring.setColor(Color.argb(sel ? 255 : 150, 255, 255, 255));
+                    ring.setStrokeWidth(sel ? sw * 2.5f : sw);
+                    c.drawCircle(b.cx, b.cy, b.r, ring);
+                    ring.setStrokeWidth(sw);
+                }
+                continue;
+            }
             boolean on = b.pointer >= 0 || b.latched;
             fill.setColor(on ? Color.argb(a(165), Color.red(b.color), Color.green(b.color), Color.blue(b.color)) : Color.argb(a(46), 255, 255, 255));
             c.drawCircle(b.cx, b.cy, b.r, fill);
@@ -395,7 +454,7 @@ public class TouchPad extends View {
             if (len > r) { dx = dx / len * r; dy = dy / len * r; }
             fill.setColor(Color.argb(150, 255, 255, 255)); c.drawCircle(stickX0 + dx, stickY0 + dy, r * 0.42f, fill);
         } else {
-            float r = stickRadius() * 0.85f, cx = h * 0.25f, cy = h * 0.78f;
+            float r = stickRadius() * 0.85f, cx = fixedStick ? stickBtn.cx : h * 0.25f, cy = fixedStick ? stickBtn.cy : h * 0.78f;
             ring.setColor(Color.argb(55, 255, 255, 255)); c.drawCircle(cx, cy, r, ring);
             fill.setColor(Color.argb(45, 255, 255, 255)); c.drawCircle(cx, cy, r * 0.35f, fill);
         }

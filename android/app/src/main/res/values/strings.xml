@@ -35,7 +35,7 @@
     <string name="set_lang">"Language"</string>
     <string name="set_lang_vals">"English|Deutsch"</string>
     <string name="set_res">"Resolution"</string>
-    <string name="set_res_vals">"720p (recommended)|900p|Native|540p (performance)"</string>
+    <string name="set_res_vals">"720p (recommended)|900p|Native|540p (performance)|1080p|480p (very low)"</string>
     <string name="set_fps">"Frame rate"</string>
     <string name="set_fps_vals">"120 fps|90 fps|60 fps (recommended)|30 fps (battery saver)"</string>
     <string name="set_touch">"Touch controls"</string>
@@ -81,4 +81,20 @@
     <string name="touch_edit_done">"Done"</string>
     <string name="touch_edit_hint">"Drag a button to move it. Tap it to resize or set Toggle (tap on, tap off)."</string>
     <string name="touch_edit_toggle">"Toggle"</string>
+    <string name="set_preset">"Preset"</string>
+    <string name="set_preset_vals">"Battery saver|Balanced|Max performance|custom"</string>
+    <string name="set_camsens">"Camera sensitivity"</string>
+    <string name="set_camsens_vals">"100% (default)|125%|150%|200%|50%|75%"</string>
+    <string name="set_gyro">"Gyro aiming"</string>
+    <string name="set_gyro_vals">"off|only while aiming|always"</string>
+    <string name="set_stick">"Move stick"</string>
+    <string name="set_stick_vals">"floating|fixed (editable)"</string>
+    <string name="set_rumble">"Vibration"</string>
+    <string name="set_rumble_vals">"on|off"</string>
+    <string name="btn_backup_saves">"BACK UP SAVES (ZIP)"</string>
+    <string name="btn_restore_saves">"RESTORE SAVES (REPLACES FILES)"</string>
+    <string name="saves_backed_up">"Backed up %1$d save files."</string>
+    <string name="saves_restored">"Restored %1$d save files."</string>
+    <string name="saves_backup_failed">"Backup failed: %1$s"</string>
+    <string name="saves_restore_failed">"Restore failed: %1$s"</string>
 </resources>
