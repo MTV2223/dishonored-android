@@ -1,0 +1,81 @@
+name: Update 0.1.8 - gyro direction fix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply source patch
+        run: |
+          set -euo pipefail
+          base64 --decode <<'PATCH' | gunzip > /tmp/update.patch
+          H4sIAAAAAAACA6VU204bMRB9z1eM8pRoWW82hVxEkUCgtlSFVCQSDxWqZm3vxsVrr2xvSAr8e725
+          k5QiUT/s5cyZGXt8ZphIUwjDTDjACBUzWrAIiyJKSiEZyQwyycm9s5D801wTivEp0PZRN8WUEBbz
+          XrtPIW61OoeHtTAM34hfC4LgrRynpxD2D3oQVA//syTDYw1Wy/tJQdEJrS4ZnECdjkkhy5wwYcda
+          acOZ4VTnRX3jkws1ZPee3O5vQIcm426BfziqhSt8wo31wc81497S2zNcY14Z6i0Sk269Fvzdr79n
+          2PbrbW1O+R08Aibik5DOUyHwJDR55zCc9LAOzwvq8hVFIEWye1ZiNTSo5KhCo3UOplRO+HQBfMPf
+          M/h6OQJtQGqKEiyXaVhV3sHZYARJqXz1mzX2mk6soVGOQkW/cIIRHUdVtaPdHURXnnJGnZgINyMV
+          deeu3xtmpTuGHzqdhJBuH+Mu7byuu3cn2tfnu0NVOo7juFLy4uWBoky8cIFKtBa2XYBPHVfMwhoQ
+          eSF5zpVvymFpUqT8i5aMG3KOUiZI77cboloihYbTJR1/R98TJ6BKKeHpCfiETFCW3BLJVebG8BHa
+          TTDclUYdvwyRSo0OsqmX6NrrR+vuALLZCyi+23E8HZZFYbi1t2iUUJlt1Bn3wKJH600QyoHRzkfx
+          /Xbrr1M/XKHCjJtGk3jogqdYSnchbCFxtsButJu7N5rHmwZcnXQe7GRVGnIzGJ2NLgfXP9vdVhNW
+          ZSCWu88zoxthNq0OsRuIS8v3yRU3nJOD/8u6Thq8nTTcZF0znzefpwM/QYzwY2UpoUk1ErXXDy0N
+          0tn5GFXGWWOpXDJGwx7QcDLkyvq2twfzK8CmHzOrYXJc+wOEO53nGAYAAA==
+          PATCH
+          if git apply --reverse --check /tmp/update.patch 2>/dev/null; then
+            echo "Already applied."
+          else
+            git apply --check /tmp/update.patch
+            git apply /tmp/update.patch
+          fi
+
+      - name: Run clean-tree audit
+        run: python3 tools/audit_clean_tree.py
+
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+
+      - name: Restore persistent signing key
+        env:
+          DISHONORED_KEYSTORE_BASE64: ${{ secrets.DISHONORED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DISHONORED_KEYSTORE_BASE64" ]; then
+            echo "Missing repository secret: DISHONORED_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p work
+          printf '%s' "$DISHONORED_KEYSTORE_BASE64" | base64 --decode > work/release.keystore
+          keytool -list -keystore work/release.keystore -storepass dishonored -alias dishonored >/dev/null
+
+      - name: Build APK
+        run: |
+          chmod +x build.sh tools/build_lazy_all.sh tools/build_all.sh tools/fetch_deps.sh
+          ./build.sh --lazy
+          cat out/SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dishonored-0.1.8
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save source changes to the repository
+        run: |
+          git add -u
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "0.1.8: gyro direction fix"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
