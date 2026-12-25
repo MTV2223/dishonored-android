@@ -1271,6 +1271,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let pc = ins.ip() as u32;
         let next_pc = ins.next_ip() as u32;
 
+        // x86 keeps stores and loads in order; ARM64 does not. Fence the UE3 render
+        // command ring buffer in Dishonored.exe (publish, poll, release).
+        if matches!(pc, 0x0040_3B0F | 0x0040_3B56 | 0x0041_AB57) {
+            self.b.ins().fence();
+        }
+
         // First check FP/SIMD (x87, MMX, SSE/SSE2).
         if self.try_lower_fp_simd(ins)? {
             return Ok(false);
