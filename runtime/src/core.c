@@ -663,7 +663,7 @@ int tm_parallel_jit_enabled(void) {
     static int v = -1;
     if (v < 0) {
         const char *e = getenv("TM_PARALLEL_JIT");
-        v = (e && *e == '1');   /* experiment: parallel JIT off unless TM_PARALLEL_JIT=1 */
+        v = !(e && *e == '0');
     }
     return v;
 }
