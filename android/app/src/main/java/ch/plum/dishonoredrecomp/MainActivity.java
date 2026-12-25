@@ -682,7 +682,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         int[] res = targetResolution();
         if (!envs.contains(";TM_CMDLINE=")) {
-            nativeSetEnv("TM_CMDLINE", "-ResX=" + res[0] + " -ResY=" + res[1]);
+            nativeSetEnv("TM_CMDLINE", "-ResX=" + res[0] + " -ResY=" + res[1] + " -onethread");
         }
 
         String drvMode = Launcher.get(prefs, "driver");
